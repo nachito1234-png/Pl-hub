@@ -59,10 +59,29 @@ local function teamAllowed(plr)
     return v
 end
 
+local function teamNames()
+    local seen, list = {}, {}
+    for _, t in ipairs(Teams:GetChildren()) do
+        if t:IsA("Team") and not seen[t.Name] then
+            seen[t.Name] = true
+            list[#list + 1] = t.Name
+        end
+    end
+    for _, plr in ipairs(Players:GetPlayers()) do
+        local tn = plr.Team and plr.Team.Name
+        if tn and not seen[tn] then
+            seen[tn] = true
+            list[#list + 1] = tn
+        end
+    end
+    table.sort(list)
+    return list
+end
+
 local function initTeams()
-    for _, t in ipairs(Teams:GetTeams()) do
-        if HB.teams[t.Name] == nil then
-            HB.teams[t.Name] = (LP.Team == nil or t ~= LP.Team)
+    for _, name in ipairs(teamNames()) do
+        if HB.teams[name] == nil then
+            HB.teams[name] = (LP.Team == nil or name ~= LP.Team.Name)
         end
     end
 end
@@ -510,7 +529,6 @@ local function applyToPlayer(plr)
         return
     end
 
-    -- sentado: no tocar, la soldadura del asiento se rompe
     local h = c:FindFirstChildOfClass("Humanoid")
     if h and h.Sit then
         destroyHitbox(plr)
@@ -758,7 +776,19 @@ toggle(pageHB, "Hitbox expander", 1, false, function(v)
     if v then refreshHitboxes() else clearAllHitboxes() end
 end)
 
-section(pageHB, "Equipos", 2)
+local teamSection = section(pageHB, "Equipos", 2)
+local refreshBtn = Instance.new("TextButton")
+refreshBtn.Size = UDim2.new(0, 24, 0, 16)
+refreshBtn.Position = UDim2.new(1, -24, 0, 2)
+refreshBtn.BackgroundColor3 = Color3.fromRGB(46, 50, 58)
+refreshBtn.BorderSizePixel = 0
+refreshBtn.Font = Enum.Font.GothamBold
+refreshBtn.TextSize = 11
+refreshBtn.TextColor3 = Color3.fromRGB(225, 227, 232)
+refreshBtn.Text = "R"
+refreshBtn.Parent = teamSection
+Instance.new("UICorner", refreshBtn).CornerRadius = UDim.new(0, 4)
+
 local teamBox = Instance.new("Frame")
 teamBox.Size = UDim2.new(1, 0, 0, 0)
 teamBox.BackgroundTransparency = 1
@@ -770,31 +800,59 @@ teamLayout.Parent = teamBox
 
 local function rebuildTeams()
     for _, ch in ipairs(teamBox:GetChildren()) do
-        if ch:IsA("TextButton") or ch:IsA("Frame") then ch:Destroy() end
+        if ch:IsA("GuiObject") then ch:Destroy() end
     end
-    local list = Teams:GetTeams()
+    local list = teamNames()
     if #list == 0 then
         local l = Instance.new("TextLabel")
-        l.Size = UDim2.new(1, 0, 0, 20)
+        l.Size = UDim2.new(1, 0, 0, 18)
         l.BackgroundTransparency = 1
         l.Font = Enum.Font.GothamMedium
         l.TextSize = 12
         l.TextColor3 = Color3.fromRGB(150, 155, 165)
         l.TextXAlignment = Enum.TextXAlignment.Left
-        l.Text = "sin equipos detectados"
+        l.Text = "cargando equipos... toca R"
         l.Parent = teamBox
-        teamBox.Size = UDim2.new(1, 0, 0, 20)
+        teamBox.Size = UDim2.new(1, 0, 0, 18)
         return
     end
-    for i, t in ipairs(list) do
-        if HB.teams[t.Name] == nil then HB.teams[t.Name] = (LP.Team == nil or t ~= LP.Team) end
-        toggle(teamBox, t.Name, i, HB.teams[t.Name], function(v)
-            HB.teams[t.Name] = v
+    for i, name in ipairs(list) do
+        if HB.teams[name] == nil then
+            HB.teams[name] = (LP.Team == nil or name ~= LP.Team.Name)
+        end
+        toggle(teamBox, name, i, HB.teams[name], function(v)
+            HB.teams[name] = v
             if HB.enabled then refreshHitboxes() end
         end)
     end
     teamBox.Size = UDim2.new(1, 0, 0, #list * 46 - 6)
 end
+
+refreshBtn.MouseButton1Click:Connect(function()
+    initTeams()
+    rebuildTeams()
+    if HB.enabled then refreshHitboxes() end
+end)
+
+task.spawn(function()
+    for _ = 1, 30 do
+        task.wait(1)
+        if #teamNames() > 0 then
+            initTeams()
+            rebuildTeams()
+            return
+        end
+    end
+end)
+
+Teams.ChildAdded:Connect(function()
+    initTeams()
+    rebuildTeams()
+end)
+Players.PlayerAdded:Connect(function()
+    task.wait(1)
+    rebuildTeams()
+end)
 
 section(pageHB, "Tamaño", 4)
 slider(pageHB, pageHB, "Tamaño del hitbox", 5, 2, 14, 4, 0, function(v)
