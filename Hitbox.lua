@@ -1,7 +1,7 @@
 --[[
     PRISON LIFE - HITBOX EXPANDER + ESP
-    Hitbox real: escala el HumanoidRootPart. Se saltea a los sentados.
-    ESP sin caja: solo brillo + nombre/distancia/vida.
+    Hitbox real: escala la HumanoidRootPart y recuerda exactamente
+    que pieza toco para poder restaurarla sin dejar torsos gigantes.
 ]]
 
 local Players    = game:GetService("Players")
@@ -456,7 +456,7 @@ end
 
 -- ============================ HITBOX REAL ============================
 local hbParts = {}
-local origSizes = {}
+local scaled = {}
 
 local function bodyOf(char)
     return char:FindFirstChild("Torso")
@@ -475,20 +475,18 @@ local function destroyHitbox(plr)
 end
 
 local function restore(plr)
-    local c = plr.Character
-    local part = c and scalePartOf(c)
-    local original = origSizes[plr]
-    if part and original then
+    local rec = scaled[plr]
+    if rec and rec.part and rec.part.Parent then
         pcall(function()
-            if part.Size ~= original then part.Size = original end
+            if rec.part.Size ~= rec.size then rec.part.Size = rec.size end
         end)
     end
-    origSizes[plr] = nil
+    scaled[plr] = nil
 end
 
 local function clearAllHitboxes()
     for plr in pairs(hbParts) do destroyHitbox(plr) end
-    for plr in pairs(origSizes) do restore(plr) end
+    for plr in pairs(scaled) do restore(plr) end
 end
 
 local function makeBox(plr)
@@ -523,9 +521,9 @@ end
 
 local function applyToPlayer(plr)
     local c = plr.Character
-    local part = c and scalePartOf(c)
-    if not part then
+    if not c then
         destroyHitbox(plr)
+        restore(plr)
         return
     end
 
@@ -536,13 +534,29 @@ local function applyToPlayer(plr)
         return
     end
 
-    if not origSizes[plr] then origSizes[plr] = part.Size end
+    local want = scalePartOf(c)
+    if not want then
+        destroyHitbox(plr)
+        restore(plr)
+        return
+    end
 
-    part.CanQuery = true
+    -- si la pieza escalada cambio, devolver la vieja y empezar de nuevo
+    local rec = scaled[plr]
+    if rec and rec.part ~= want then
+        restore(plr)
+        rec = nil
+    end
+    if not rec then
+        rec = {part = want, size = want.Size}
+        scaled[plr] = rec
+    end
+
+    rec.part.CanQuery = true
     local s = HB.size
     local target = Vector3.new(s, s * 1.25, s)
-    if part.Size ~= target then
-        part.Size = target
+    if rec.part.Size ~= target then
+        rec.part.Size = target
     end
 
     if HB.show then
@@ -567,7 +581,7 @@ local function refreshHitboxes()
         return
     end
     for _, plr in ipairs(Players:GetPlayers()) do
-        if plr.Character and scalePartOf(plr.Character) and teamAllowed(plr) then
+        if plr.Character and teamAllowed(plr) then
             applyToPlayer(plr)
         else
             restore(plr)
@@ -585,7 +599,7 @@ end)
 
 local function watchPlayer(plr)
     plr.CharacterAdded:Connect(function()
-        origSizes[plr] = nil
+        restore(plr)
         destroyHitbox(plr)
         task.wait(0.7)
         if HB.enabled then refreshHitboxes() end
@@ -595,8 +609,8 @@ end
 for _, plr in ipairs(Players:GetPlayers()) do watchPlayer(plr) end
 Players.PlayerAdded:Connect(watchPlayer)
 Players.PlayerRemoving:Connect(function(plr)
+    restore(plr)
     destroyHitbox(plr)
-    origSizes[plr] = nil
 end)
 
 -- ============================ ESP ============================
