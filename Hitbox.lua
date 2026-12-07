@@ -1,6 +1,7 @@
 --[[
     PRISON LIFE - HITBOX EXPANDER + ESP
-    Hitbox real puro: escala el HumanoidRootPart. Sin hook, sin aim.
+    Hitbox real: escala el HumanoidRootPart. Se saltea a los sentados.
+    ESP sin caja: solo brillo + nombre/distancia/vida.
 ]]
 
 local Players    = game:GetService("Players")
@@ -26,17 +27,12 @@ local HB = {
 local ESP = {
     enabled = false,
     hue = 145,
-    thickness = 1,
     textSize = 14,
     showName = true,
     showDist = true,
     showHealth = true,
     maxDist = 500,
-    style = "Completo",
-    fill = false,
-    fillTransparency = 0.85,
     teamColor = false,
-    boxW = 80,
     highlight = true,
     hlAlpha = 0.35,
 }
@@ -86,7 +82,6 @@ main.AnchorPoint = Vector2.new(0.5, 0.5)
 main.BackgroundColor3 = Color3.fromRGB(19, 21, 25)
 main.BorderSizePixel = 0
 main.Active = true
-main.ClipsDescendants = false
 main.Parent = gui
 Instance.new("UICorner", main).CornerRadius = UDim.new(0, 16)
 
@@ -515,6 +510,14 @@ local function applyToPlayer(plr)
         return
     end
 
+    -- sentado: no tocar, la soldadura del asiento se rompe
+    local h = c:FindFirstChildOfClass("Humanoid")
+    if h and h.Sit then
+        destroyHitbox(plr)
+        restore(plr)
+        return
+    end
+
     if not origSizes[plr] then origSizes[plr] = part.Size end
 
     part.CanQuery = true
@@ -602,18 +605,6 @@ local function styleESP(o)
     o.highlight.FillTransparency = 1 - math.clamp(ESP.hlAlpha, 0, 1)
     o.highlight.OutlineTransparency = 0
 
-    o.stroke.Color = col
-    o.stroke.Thickness = ESP.thickness
-    o.stroke.Enabled = ESP.style == "Completo"
-
-    for _, f in ipairs(o.corners) do
-        f.BackgroundColor3 = col
-        f.Visible = ESP.style == "Esquinas"
-    end
-
-    o.box.BackgroundColor3 = col
-    o.box.BackgroundTransparency = ESP.fill and ESP.fillTransparency or 1
-
     o.name.TextColor3 = col
     o.name.TextSize = ESP.textSize
     o.name.Visible = ESP.showName
@@ -624,9 +615,6 @@ local function styleESP(o)
 
     o.hpBg.Visible = ESP.showHealth
     o.hpFg.Visible = ESP.showHealth
-
-    local h = ESP.boxW
-    o.bg.Size = UDim2.new(0, h, 0, math.floor(h * 1.4))
 end
 
 local function newESP(plr)
@@ -648,74 +636,38 @@ local function newESP(plr)
     bg.Name = "HB_ESP"
     bg.AlwaysOnTop = true
     bg.LightInfluence = 0
-    bg.ClipsDescendants = false
     bg.MaxDistance = ESP.maxDist
+    bg.Size = UDim2.new(0, 140, 0, 34)
+    bg.StudsOffset = Vector3.new(0, 2.4, 0)
     bg.Adornee = head
     bg.Parent = head
     o.bg = bg
 
-    local box = Instance.new("Frame")
-    box.Size = UDim2.new(1, 0, 1, 0)
-    box.BackgroundColor3 = Color3.new(1, 1, 1)
-    box.BackgroundTransparency = 1
-    box.BorderSizePixel = 0
-    box.Parent = bg
-    o.box = box
-
-    local st = Instance.new("UIStroke")
-    st.Thickness = 1
-    st.Parent = box
-    o.stroke = st
-
-    o.corners = {}
-    local cornerDefs = {
-        {UDim2.new(0, 0, 0, 0), UDim2.new(0, 12, 0, 2)},
-        {UDim2.new(0, 0, 0, 0), UDim2.new(0, 2, 0, 12)},
-        {UDim2.new(1, -12, 0, 0), UDim2.new(0, 12, 0, 2)},
-        {UDim2.new(1, -2, 0, 0), UDim2.new(0, 2, 0, 12)},
-        {UDim2.new(0, 0, 1, -2), UDim2.new(0, 12, 0, 2)},
-        {UDim2.new(0, 0, 1, -12), UDim2.new(0, 2, 0, 12)},
-        {UDim2.new(1, -12, 1, -2), UDim2.new(0, 12, 0, 2)},
-        {UDim2.new(1, -2, 1, -12), UDim2.new(0, 2, 0, 12)},
-    }
-    for i, d in ipairs(cornerDefs) do
-        local f = Instance.new("Frame")
-        f.Position = d[1]
-        f.Size = d[2]
-        f.BackgroundColor3 = Color3.new(1, 1, 1)
-        f.BorderSizePixel = 0
-        f.Visible = false
-        f.Parent = box
-        o.corners[i] = f
-    end
-
     local nameLbl = Instance.new("TextLabel")
     nameLbl.BackgroundTransparency = 1
-    nameLbl.Size = UDim2.new(1, 40, 0, 16)
-    nameLbl.Position = UDim2.new(0.5, 0, 0, -18)
-    nameLbl.AnchorPoint = Vector2.new(0.5, 0)
+    nameLbl.Size = UDim2.new(1, 0, 0, 17)
+    nameLbl.Position = UDim2.new(0, 0, 0, 0)
     nameLbl.Font = Enum.Font.GothamBold
     nameLbl.TextSize = 14
-    nameLbl.TextStrokeTransparency = 0.4
+    nameLbl.TextStrokeTransparency = 0.35
     nameLbl.Text = plr.Name
     nameLbl.Parent = bg
     o.name = nameLbl
 
     local distLbl = Instance.new("TextLabel")
     distLbl.BackgroundTransparency = 1
-    distLbl.Size = UDim2.new(1, 40, 0, 14)
-    distLbl.Position = UDim2.new(0.5, 0, 1, 2)
-    distLbl.AnchorPoint = Vector2.new(0.5, 0)
+    distLbl.Size = UDim2.new(1, 0, 0, 15)
+    distLbl.Position = UDim2.new(0, 0, 0, 18)
     distLbl.Font = Enum.Font.GothamMedium
     distLbl.TextSize = 11
-    distLbl.TextStrokeTransparency = 0.4
+    distLbl.TextStrokeTransparency = 0.35
     distLbl.Text = ""
     distLbl.Parent = bg
     o.dist = distLbl
 
     local hpBg = Instance.new("Frame")
     hpBg.Size = UDim2.new(0, 3, 1, 0)
-    hpBg.Position = UDim2.new(0, -6, 0, 0)
+    hpBg.Position = UDim2.new(0, -8, 0, 0)
     hpBg.BackgroundColor3 = Color3.fromRGB(15, 15, 15)
     hpBg.BorderSizePixel = 0
     hpBg.Parent = bg
@@ -809,7 +761,6 @@ end)
 section(pageHB, "Equipos", 2)
 local teamBox = Instance.new("Frame")
 teamBox.Size = UDim2.new(1, 0, 0, 0)
-teamBox.AutomaticSize = Enum.AutomaticSize.Y
 teamBox.BackgroundTransparency = 1
 teamBox.LayoutOrder = 3
 teamBox.Parent = pageHB
@@ -819,11 +770,20 @@ teamLayout.Parent = teamBox
 
 local function rebuildTeams()
     for _, ch in ipairs(teamBox:GetChildren()) do
-        if ch:IsA("TextButton") then ch:Destroy() end
+        if ch:IsA("TextButton") or ch:IsA("Frame") then ch:Destroy() end
     end
     local list = Teams:GetTeams()
     if #list == 0 then
-        section(teamBox, "sin equipos", 1)
+        local l = Instance.new("TextLabel")
+        l.Size = UDim2.new(1, 0, 0, 20)
+        l.BackgroundTransparency = 1
+        l.Font = Enum.Font.GothamMedium
+        l.TextSize = 12
+        l.TextColor3 = Color3.fromRGB(150, 155, 165)
+        l.TextXAlignment = Enum.TextXAlignment.Left
+        l.Text = "sin equipos detectados"
+        l.Parent = teamBox
+        teamBox.Size = UDim2.new(1, 0, 0, 20)
         return
     end
     for i, t in ipairs(list) do
@@ -833,6 +793,7 @@ local function rebuildTeams()
             if HB.enabled then refreshHitboxes() end
         end)
     end
+    teamBox.Size = UDim2.new(1, 0, 0, #list * 46 - 6)
 end
 
 section(pageHB, "Tamaño", 4)
@@ -871,25 +832,20 @@ end)
 
 section(pageESP, "Estilo", 2)
 slider(pageESP, pageESP, "Color", 3, 0, 360, 145, 0, function(v) ESP.hue = v end)
-slider(pageESP, pageESP, "Grosor", 4, 1, 4, 1, 0, function(v) ESP.thickness = v end)
-slider(pageESP, pageESP, "Tamaño de texto", 5, 10, 20, 14, 0, function(v) ESP.textSize = v end)
-slider(pageESP, pageESP, "Ancho de caja", 6, 40, 160, 80, 0, function(v) ESP.boxW = v end)
-cycle(pageESP, "Estilo de caja", 7, {"Completo", "Esquinas"}, 1, function(v) ESP.style = v end)
-toggle(pageESP, "Relleno", 8, false, function(v) ESP.fill = v end)
-slider(pageESP, pageESP, "Transparencia relleno", 9, 0, 1, 0.85, 2, function(v) ESP.fillTransparency = v end)
-toggle(pageESP, "Color por equipo", 10, false, function(v) ESP.teamColor = v end)
+slider(pageESP, pageESP, "Tamaño de texto", 4, 10, 20, 14, 0, function(v) ESP.textSize = v end)
+toggle(pageESP, "Color por equipo", 5, false, function(v) ESP.teamColor = v end)
 
-section(pageESP, "Brillo", 11)
-toggle(pageESP, "Atravesar paredes", 12, true, function(v) ESP.highlight = v end)
-slider(pageESP, "Brillo", 13, 0, 1, 0.35, 2, function(v) ESP.hlAlpha = v end)
+section(pageESP, "Brillo", 6)
+toggle(pageESP, "Atravesar paredes", 7, true, function(v) ESP.highlight = v end)
+slider(pageESP, "Brillo", 8, 0, 1, 0.35, 2, function(v) ESP.hlAlpha = v end)
 
-section(pageESP, "Datos", 14)
-toggle(pageESP, "Nombre", 15, true, function(v) ESP.showName = v end)
-toggle(pageESP, "Distancia", 16, true, function(v) ESP.showDist = v end)
-toggle(pageESP, "Barra de vida", 17, true, function(v) ESP.showHealth = v end)
+section(pageESP, "Datos", 9)
+toggle(pageESP, "Nombre", 10, true, function(v) ESP.showName = v end)
+toggle(pageESP, "Distancia", 11, true, function(v) ESP.showDist = v end)
+toggle(pageESP, "Barra de vida", 12, true, function(v) ESP.showHealth = v end)
 
-section(pageESP, "Alcance", 18)
-slider(pageESP, pageESP, "Distancia máxima", 19, 50, 2000, 500, 0, function(v) ESP.maxDist = v end)
+section(pageESP, "Alcance", 13)
+slider(pageESP, pageESP, "Distancia máxima", 14, 50, 2000, 500, 0, function(v) ESP.maxDist = v end)
 
 initTeams()
 rebuildTeams()
