@@ -1,7 +1,7 @@
 --[[
     PRISON LIFE - HITBOX EXPANDER + ESP
-    Hitbox real: escala la HumanoidRootPart y recuerda exactamente
-    que pieza toco para poder restaurarla sin dejar torsos gigantes.
+    Hitbox real: escala la HumanoidRootPart y recuerda que pieza toco.
+    ESP totalmente configurable por elemento.
 ]]
 
 local Players    = game:GetService("Players")
@@ -27,14 +27,32 @@ local HB = {
 local ESP = {
     enabled = false,
     hue = 145,
-    textSize = 14,
-    showName = true,
-    showDist = true,
-    showHealth = true,
-    maxDist = 500,
     teamColor = false,
+    textSize = 14,
+    textStroke = 0.4,
+    showName = true,
+    nameHue = 145,
+    showTeam = false,
+    showDist = true,
+    distHue = 145,
+    distUnit = "m",
+    showHealth = true,
+    healthHue = 120,
+    healthWidth = 3,
+    showHealthText = false,
+    showDot = false,
+    dotHue = 145,
+    showBox = false,
+    boxStyle = "Completo",
+    boxThickness = 1,
+    boxFill = false,
+    boxFillTransparency = 0.85,
+    boxW = 80,
     highlight = true,
-    hlAlpha = 0.35,
+    hlFill = 0.35,
+    hlOutline = true,
+    maxDist = 500,
+    fade = false,
 }
 
 local ACCENT = Color3.fromRGB(255, 78, 78)
@@ -541,7 +559,6 @@ local function applyToPlayer(plr)
         return
     end
 
-    -- si la pieza escalada cambio, devolver la vieja y empezar de nuevo
     local rec = scaled[plr]
     if rec and rec.part ~= want then
         restore(plr)
@@ -628,25 +645,78 @@ local function clearESP()
     for plr in pairs(espObjs) do removeESP(plr) end
 end
 
-local function styleESP(o)
-    local plr = o.plr
-    local col = ESP.teamColor and plr.Team and plr.Team.TeamColor.Color or hueColor(ESP.hue)
+local function colFor(o, hueKey)
+    if ESP.teamColor then
+        local tc = o.plr.Team and o.plr.Team.TeamColor.Color
+        if tc then return tc end
+    end
+    return hueColor(ESP[hueKey])
+end
 
-    o.highlight.FillColor = col
-    o.highlight.OutlineColor = col
-    o.highlight.FillTransparency = 1 - math.clamp(ESP.hlAlpha, 0, 1)
-    o.highlight.OutlineTransparency = 0
+local function styleESP(o, dist)
+    local fadeA = 1
+    if ESP.fade then
+        fadeA = math.clamp(1 - (dist / math.max(ESP.maxDist, 1)), 0.12, 1)
+    end
 
-    o.name.TextColor3 = col
+    local base = colFor(o, "hue")
+
+    o.highlight.FillColor = base
+    o.highlight.OutlineColor = base
+    o.highlight.FillTransparency = math.clamp((1 - ESP.hlFill) + (1 - fadeA), 0, 1)
+    o.highlight.OutlineTransparency = ESP.hlOutline and math.clamp(1 - fadeA, 0, 1) or 1
+
+    o.dot.BackgroundColor3 = colFor(o, "dotHue")
+    o.dot.BackgroundTransparency = 1 - fadeA
+    o.dot.Visible = ESP.showDot
+
+    o.team.TextColor3 = colFor(o, "nameHue")
+    o.team.TextSize = math.max(ESP.textSize - 4, 8)
+    o.team.TextTransparency = 1 - fadeA
+    o.team.Visible = ESP.showTeam
+
+    o.name.TextColor3 = colFor(o, "nameHue")
     o.name.TextSize = ESP.textSize
+    o.name.TextTransparency = 1 - fadeA
+    o.name.TextStrokeTransparency = math.clamp((1 - fadeA) + ESP.textStroke, 0, 1)
     o.name.Visible = ESP.showName
 
-    o.dist.TextColor3 = col
+    o.dist.TextColor3 = colFor(o, "distHue")
     o.dist.TextSize = math.max(ESP.textSize - 3, 9)
+    o.dist.TextTransparency = 1 - fadeA
+    o.dist.TextStrokeTransparency = math.clamp((1 - fadeA) + ESP.textStroke, 0, 1)
     o.dist.Visible = ESP.showDist
 
     o.hpBg.Visible = ESP.showHealth
     o.hpFg.Visible = ESP.showHealth
+    o.hpBg.BackgroundTransparency = 0.35 + (1 - fadeA)
+    o.hpFg.BackgroundColor3 = colFor(o, "healthHue")
+    o.hpFg.BackgroundTransparency = 1 - fadeA
+    o.hpBg.Size = UDim2.new(0, ESP.healthWidth, 1, 0)
+
+    o.hpText.TextColor3 = colFor(o, "healthHue")
+    o.hpText.TextSize = math.max(ESP.textSize - 4, 8)
+    o.hpText.TextTransparency = 1 - fadeA
+    o.hpText.TextStrokeTransparency = math.clamp((1 - fadeA) + ESP.textStroke, 0, 1)
+    o.hpText.Visible = ESP.showHealthText
+
+    o.box.Visible = ESP.showBox
+    o.box.BackgroundColor3 = base
+    o.box.BackgroundTransparency = ESP.boxFill and (ESP.boxFillTransparency + (1 - fadeA)) or 1
+    o.box.Size = UDim2.new(1, 0, 1, 0)
+
+    o.stroke.Color = base
+    o.stroke.Thickness = ESP.boxThickness
+    o.stroke.Transparency = 1 - fadeA
+    o.stroke.Enabled = ESP.showBox and ESP.boxStyle == "Completo"
+
+    for _, f in ipairs(o.corners) do
+        f.BackgroundColor3 = base
+        f.BackgroundTransparency = 1 - fadeA
+        f.Visible = ESP.showBox and ESP.boxStyle == "Esquinas"
+    end
+
+    o.bg.Size = UDim2.new(0, ESP.boxW, 0, 62)
 end
 
 local function newESP(plr)
@@ -669,39 +739,116 @@ local function newESP(plr)
     bg.AlwaysOnTop = true
     bg.LightInfluence = 0
     bg.MaxDistance = ESP.maxDist
-    bg.Size = UDim2.new(0, 140, 0, 34)
-    bg.StudsOffset = Vector3.new(0, 2.4, 0)
+    bg.Size = UDim2.new(0, ESP.boxW, 0, 62)
+    bg.StudsOffset = Vector3.new(0, 2.6, 0)
     bg.Adornee = head
     bg.Parent = head
     o.bg = bg
 
+    local box = Instance.new("Frame")
+    box.Size = UDim2.new(1, 0, 1, 0)
+    box.BackgroundColor3 = Color3.new(1, 1, 1)
+    box.BackgroundTransparency = 1
+    box.BorderSizePixel = 0
+    box.ZIndex = 1
+    box.Parent = bg
+    o.box = box
+
+    local st = Instance.new("UIStroke")
+    st.Thickness = 1
+    st.Parent = box
+    o.stroke = st
+
+    o.corners = {}
+    local cornerDefs = {
+        {UDim2.new(0, 0, 0, 0), UDim2.new(0, 12, 0, 2)},
+        {UDim2.new(0, 0, 0, 0), UDim2.new(0, 2, 0, 12)},
+        {UDim2.new(1, -12, 0, 0), UDim2.new(0, 12, 0, 2)},
+        {UDim2.new(1, -2, 0, 0), UDim2.new(0, 2, 0, 12)},
+        {UDim2.new(0, 0, 1, -2), UDim2.new(0, 12, 0, 2)},
+        {UDim2.new(0, 0, 1, -12), UDim2.new(0, 2, 0, 12)},
+        {UDim2.new(1, -12, 1, -2), UDim2.new(0, 12, 0, 2)},
+        {UDim2.new(1, -2, 1, -12), UDim2.new(0, 2, 0, 12)},
+    }
+    for i, d in ipairs(cornerDefs) do
+        local f = Instance.new("Frame")
+        f.Position = d[1]
+        f.Size = d[2]
+        f.BackgroundColor3 = Color3.new(1, 1, 1)
+        f.BorderSizePixel = 0
+        f.ZIndex = 2
+        f.Visible = false
+        f.Parent = box
+        o.corners[i] = f
+    end
+
+    local dot = Instance.new("Frame")
+    dot.Size = UDim2.new(0, 7, 0, 7)
+    dot.Position = UDim2.new(0.5, -3, 0, -10)
+    dot.BackgroundColor3 = Color3.new(1, 1, 1)
+    dot.BorderSizePixel = 0
+    dot.ZIndex = 3
+    dot.Visible = false
+    dot.Parent = bg
+    Instance.new("UICorner", dot).CornerRadius = UDim.new(1, 0)
+    o.dot = dot
+
+    local teamLbl = Instance.new("TextLabel")
+    teamLbl.BackgroundTransparency = 1
+    teamLbl.Size = UDim2.new(1, 0, 0, 11)
+    teamLbl.Position = UDim2.new(0, 0, 0, 0)
+    teamLbl.Font = Enum.Font.GothamMedium
+    teamLbl.TextSize = 10
+    teamLbl.TextStrokeTransparency = 0.5
+    teamLbl.Text = plr.Team and plr.Team.Name or ""
+    teamLbl.ZIndex = 3
+    teamLbl.Visible = false
+    teamLbl.Parent = bg
+    o.team = teamLbl
+
     local nameLbl = Instance.new("TextLabel")
     nameLbl.BackgroundTransparency = 1
     nameLbl.Size = UDim2.new(1, 0, 0, 17)
-    nameLbl.Position = UDim2.new(0, 0, 0, 0)
+    nameLbl.Position = UDim2.new(0, 0, 0, 12)
     nameLbl.Font = Enum.Font.GothamBold
     nameLbl.TextSize = 14
-    nameLbl.TextStrokeTransparency = 0.35
+    nameLbl.TextStrokeTransparency = 0.4
     nameLbl.Text = plr.Name
+    nameLbl.ZIndex = 3
     nameLbl.Parent = bg
     o.name = nameLbl
 
     local distLbl = Instance.new("TextLabel")
     distLbl.BackgroundTransparency = 1
-    distLbl.Size = UDim2.new(1, 0, 0, 15)
-    distLbl.Position = UDim2.new(0, 0, 0, 18)
+    distLbl.Size = UDim2.new(1, 0, 0, 14)
+    distLbl.Position = UDim2.new(0, 0, 0, 30)
     distLbl.Font = Enum.Font.GothamMedium
     distLbl.TextSize = 11
-    distLbl.TextStrokeTransparency = 0.35
+    distLbl.TextStrokeTransparency = 0.4
     distLbl.Text = ""
+    distLbl.ZIndex = 3
     distLbl.Parent = bg
     o.dist = distLbl
+
+    local hpText = Instance.new("TextLabel")
+    hpText.BackgroundTransparency = 1
+    hpText.Size = UDim2.new(1, 0, 0, 12)
+    hpText.Position = UDim2.new(0, 0, 0, 45)
+    hpText.Font = Enum.Font.GothamMedium
+    hpText.TextSize = 10
+    hpText.TextStrokeTransparency = 0.4
+    hpText.Text = ""
+    hpText.ZIndex = 3
+    hpText.Visible = false
+    hpText.Parent = bg
+    o.hpText = hpText
 
     local hpBg = Instance.new("Frame")
     hpBg.Size = UDim2.new(0, 3, 1, 0)
     hpBg.Position = UDim2.new(0, -8, 0, 0)
     hpBg.BackgroundColor3 = Color3.fromRGB(15, 15, 15)
     hpBg.BorderSizePixel = 0
+    hpBg.ZIndex = 3
     hpBg.Parent = bg
     o.hpBg = hpBg
 
@@ -709,16 +856,17 @@ local function newESP(plr)
     hpFg.Size = UDim2.new(1, 0, 1, 0)
     hpFg.BackgroundColor3 = Color3.fromRGB(60, 255, 90)
     hpFg.BorderSizePixel = 0
+    hpFg.ZIndex = 4
     hpFg.Parent = hpBg
     o.hpFg = hpFg
 
     espObjs[plr] = o
-    styleESP(o)
+    styleESP(o, 0)
 end
 
 task.spawn(function()
     while true do
-        task.wait(0.25)
+        task.wait(0.2)
         if ESP.enabled then
             for plr, o in pairs(espObjs) do
                 local c = plr.Character
@@ -731,6 +879,7 @@ task.spawn(function()
                     if o.highlight.Parent ~= c then o.highlight.Parent = c end
                     o.bg.Adornee = head
                     o.highlight.Adornee = c
+                    o.bg.MaxDistance = ESP.maxDist
 
                     local dist = (root.Position - workspace.CurrentCamera.CFrame.Position).Magnitude
                     local visible = dist <= ESP.maxDist
@@ -738,11 +887,14 @@ task.spawn(function()
                     o.highlight.Enabled = visible and ESP.highlight
 
                     if visible then
-                        o.dist.Text = math.floor(dist) .. "m"
+                        local unit = ESP.distUnit == "m" and "m" or " studs"
+                        o.dist.Text = math.floor(dist) .. unit
+                        o.team.Text = plr.Team and plr.Team.Name or ""
                         local ratio = math.clamp(h.Health / h.MaxHealth, 0, 1)
                         o.hpFg.Size = UDim2.new(1, 0, ratio, 0)
                         o.hpFg.Position = UDim2.new(0, 0, 1 - ratio, 0)
-                        styleESP(o)
+                        o.hpText.Text = math.ceil(h.Health) .. " hp"
+                        styleESP(o, dist)
                     end
                 else
                     o.bg.Enabled = false
@@ -902,22 +1054,48 @@ toggle(pageESP, "Activar ESP", 1, false, function(v)
     end
 end)
 
-section(pageESP, "Estilo", 2)
-slider(pageESP, pageESP, "Color", 3, 0, 360, 145, 0, function(v) ESP.hue = v end)
-slider(pageESP, pageESP, "Tamaño de texto", 4, 10, 20, 14, 0, function(v) ESP.textSize = v end)
-toggle(pageESP, "Color por equipo", 5, false, function(v) ESP.teamColor = v end)
+section(pageESP, "Nombre", 2)
+toggle(pageESP, "Mostrar nombre", 3, true, function(v) ESP.showName = v end)
+slider(pageESP, pageESP, "Color del nombre", 4, 0, 360, 145, 0, function(v) ESP.nameHue = v end)
+toggle(pageESP, "Mostrar equipo", 5, false, function(v) ESP.showTeam = v end)
 
-section(pageESP, "Brillo", 6)
-toggle(pageESP, "Atravesar paredes", 7, true, function(v) ESP.highlight = v end)
-slider(pageESP, "Brillo", 8, 0, 1, 0.35, 2, function(v) ESP.hlAlpha = v end)
+section(pageESP, "Distancia", 6)
+toggle(pageESP, "Mostrar distancia", 7, true, function(v) ESP.showDist = v end)
+cycle(pageESP, "Unidad", 8, {"m", "studs"}, 1, function(v) ESP.distUnit = v end)
+slider(pageESP, pageESP, "Color de distancia", 9, 0, 360, 145, 0, function(v) ESP.distHue = v end)
 
-section(pageESP, "Datos", 9)
-toggle(pageESP, "Nombre", 10, true, function(v) ESP.showName = v end)
-toggle(pageESP, "Distancia", 11, true, function(v) ESP.showDist = v end)
-toggle(pageESP, "Barra de vida", 12, true, function(v) ESP.showHealth = v end)
+section(pageESP, "Vida", 10)
+toggle(pageESP, "Barra de vida", 11, true, function(v) ESP.showHealth = v end)
+slider(pageESP, pageESP, "Color de la barra", 12, 0, 360, 120, 0, function(v) ESP.healthHue = v end)
+slider(pageESP, pageESP, "Ancho de la barra", 13, 1, 8, 3, 0, function(v) ESP.healthWidth = v end)
+toggle(pageESP, "Texto de vida", 14, false, function(v) ESP.showHealthText = v end)
 
-section(pageESP, "Alcance", 13)
-slider(pageESP, pageESP, "Distancia máxima", 14, 50, 2000, 500, 0, function(v) ESP.maxDist = v end)
+section(pageESP, "Marca", 15)
+toggle(pageESP, "Punto sobre la cabeza", 16, false, function(v) ESP.showDot = v end)
+slider(pageESP, pageESP, "Color del punto", 17, 0, 360, 145, 0, function(v) ESP.dotHue = v end)
+
+section(pageESP, "Caja", 18)
+toggle(pageESP, "Mostrar caja", 19, false, function(v) ESP.showBox = v end)
+cycle(pageESP, "Estilo de caja", 20, {"Completo", "Esquinas"}, 1, function(v) ESP.boxStyle = v end)
+slider(pageESP, pageESP, "Grosor de caja", 21, 1, 4, 1, 0, function(v) ESP.boxThickness = v end)
+toggle(pageESP, "Relleno de caja", 22, false, function(v) ESP.boxFill = v end)
+slider(pageESP, pageESP, "Transparencia relleno", 23, 0, 1, 0.85, 2, function(v) ESP.boxFillTransparency = v end)
+slider(pageESP, pageESP, "Ancho de caja", 24, 40, 160, 80, 0, function(v) ESP.boxW = v end)
+slider(pageESP, pageESP, "Color de caja", 25, 0, 360, 145, 0, function(v) ESP.hue = v end)
+
+section(pageESP, "Brillo", 26)
+toggle(pageESP, "Brillo", 27, true, function(v) ESP.highlight = v end)
+slider(pageESP, pageESP, "Relleno del brillo", 28, 0, 1, 0.35, 2, function(v) ESP.hlFill = v end)
+toggle(pageESP, "Contorno del brillo", 29, true, function(v) ESP.hlOutline = v end)
+
+section(pageESP, "Texto", 30)
+slider(pageESP, pageESP, "Tamaño de texto", 31, 10, 22, 14, 0, function(v) ESP.textSize = v end)
+slider(pageESP, pageESP, "Contorno del texto", 32, 0, 1, 0.4, 2, function(v) ESP.textStroke = v end)
+toggle(pageESP, "Color por equipo", 33, false, function(v) ESP.teamColor = v end)
+
+section(pageESP, "Alcance", 34)
+slider(pageESP, pageESP, "Distancia máxima", 35, 50, 2000, 500, 0, function(v) ESP.maxDist = v end)
+toggle(pageESP, "Desvanecer con la distancia", 36, false, function(v) ESP.fade = v end)
 
 initTeams()
 rebuildTeams()
