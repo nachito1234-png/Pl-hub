@@ -1,7 +1,6 @@
 --[[
     PRISON LIFE - HITBOX EXPANDER + ESP
-    Hitbox real: escala la HumanoidRootPart y recuerda que pieza toco.
-    ESP totalmente configurable por elemento.
+    script made by: xionyx_12 (en tiktok / on tiktok)
 ]]
 
 local Players    = game:GetService("Players")
@@ -13,6 +12,8 @@ local LP         = Players.LocalPlayer
 for _, p in ipairs(workspace:GetChildren()) do
     if p.Name:match("^HB_") then pcall(function() p:Destroy() end) end
 end
+
+local CRIM_POS = Vector3.new(-980.89, 94.13, 1893.62)
 
 local HB = {
     enabled = false,
@@ -167,10 +168,10 @@ subtitle.Size = UDim2.new(1, -58, 0, 14)
 subtitle.Position = UDim2.new(0, 14, 0, 27)
 subtitle.BackgroundTransparency = 1
 subtitle.Font = Enum.Font.GothamMedium
-subtitle.TextSize = 10
+subtitle.TextSize = 9
 subtitle.TextColor3 = Color3.fromRGB(255, 220, 220)
 subtitle.TextXAlignment = Enum.TextXAlignment.Left
-subtitle.Text = "prison life"
+subtitle.Text = "by xionyx_12 (en tiktok / on tiktok)"
 subtitle.Parent = header
 
 local closeBtn = Instance.new("TextButton")
@@ -209,14 +210,24 @@ tabBar.BackgroundTransparency = 1
 tabBar.Parent = main
 local tabLayout = Instance.new("UIListLayout")
 tabLayout.FillDirection = Enum.FillDirection.Horizontal
-tabLayout.Padding = UDim.new(0, 6)
+tabLayout.Padding = UDim.new(0, 5)
 tabLayout.Parent = tabBar
 
 local body = Instance.new("Frame")
-body.Size = UDim2.new(1, -20, 1, -102)
+body.Size = UDim2.new(1, -20, 1, -128)
 body.Position = UDim2.new(0, 10, 0, 96)
 body.BackgroundTransparency = 1
 body.Parent = main
+
+local footer = Instance.new("TextLabel")
+footer.Size = UDim2.new(1, -20, 0, 22)
+footer.Position = UDim2.new(0, 10, 1, -26)
+footer.BackgroundTransparency = 1
+footer.Font = Enum.Font.GothamMedium
+footer.TextSize = 10
+footer.TextColor3 = Color3.fromRGB(120, 126, 138)
+footer.Text = "script made by: xionyx_12 (en tiktok / on tiktok)"
+footer.Parent = main
 
 do
     local dragging, startPos, startOff
@@ -268,11 +279,11 @@ end)
 -- ============================ WIDGETS ============================
 local function makeTab(text, order)
     local b = Instance.new("TextButton")
-    b.Size = UDim2.new(0.5, -3, 1, 0)
+    b.Size = UDim2.new(1 / 3, -4, 1, 0)
     b.BackgroundColor3 = Color3.fromRGB(30, 33, 39)
     b.BorderSizePixel = 0
     b.Font = Enum.Font.GothamBold
-    b.TextSize = 12
+    b.TextSize = 11
     b.TextColor3 = Color3.fromRGB(160, 166, 178)
     b.Text = text
     b.LayoutOrder = order
@@ -339,6 +350,32 @@ local function section(parent, text, order)
     Instance.new("UICorner", mark).CornerRadius = UDim.new(1, 0)
 
     return wrap
+end
+
+local function action(parent, text, order, cb)
+    local b = Instance.new("TextButton")
+    b.Size = UDim2.new(1, 0, 0, 40)
+    b.BackgroundColor3 = CARD
+    b.BorderSizePixel = 0
+    b.Font = Enum.Font.GothamMedium
+    b.TextSize = 13
+    b.TextColor3 = Color3.fromRGB(228, 230, 236)
+    b.Text = text
+    b.TextXAlignment = Enum.TextXAlignment.Left
+    b.LayoutOrder = order
+    b.Parent = parent
+    Instance.new("UICorner", b).CornerRadius = UDim.new(0, 10)
+    local pad = Instance.new("UIPadding")
+    pad.PaddingLeft = UDim.new(0, 12)
+    pad.Parent = b
+    b.MouseButton1Click:Connect(function()
+        b.BackgroundColor3 = Color3.fromRGB(60, 64, 74)
+        task.delay(0.15, function()
+            b.BackgroundColor3 = CARD
+        end)
+        cb()
+    end)
+    return b
 end
 
 local function toggle(parent, text, order, def, cb)
@@ -470,6 +507,54 @@ local function slider(parent, scroll, text, order, min, max, def, dec, cb)
     end)
 
     return holder
+end
+
+local function infoCard(parent, order, titleText, bodyText)
+    local card = Instance.new("Frame")
+    card.Size = UDim2.new(1, 0, 0, 0)
+    card.AutomaticSize = Enum.AutomaticSize.Y
+    card.BackgroundColor3 = CARD
+    card.BorderSizePixel = 0
+    card.LayoutOrder = order
+    card.Parent = parent
+    Instance.new("UICorner", card).CornerRadius = UDim.new(0, 10)
+
+    local pad = Instance.new("UIPadding")
+    pad.PaddingLeft = UDim.new(0, 12)
+    pad.PaddingRight = UDim.new(0, 12)
+    pad.PaddingTop = UDim.new(0, 9)
+    pad.PaddingBottom = UDim.new(0, 9)
+    pad.Parent = card
+
+    local lay = Instance.new("UIListLayout")
+    lay.Padding = UDim.new(0, 4)
+    lay.Parent = card
+
+    if titleText then
+        local t = Instance.new("TextLabel")
+        t.Size = UDim2.new(1, 0, 0, 15)
+        t.BackgroundTransparency = 1
+        t.Font = Enum.Font.GothamBold
+        t.TextSize = 12
+        t.TextColor3 = ACCENT
+        t.TextXAlignment = Enum.TextXAlignment.Left
+        t.Text = titleText
+        t.Parent = card
+    end
+
+    local b = Instance.new("TextLabel")
+    b.Size = UDim2.new(1, 0, 0, 0)
+    b.AutomaticSize = Enum.AutomaticSize.Y
+    b.BackgroundTransparency = 1
+    b.Font = Enum.Font.Gotham
+    b.TextSize = 11
+    b.TextWrapped = true
+    b.TextColor3 = Color3.fromRGB(190, 195, 205)
+    b.TextXAlignment = Enum.TextXAlignment.Left
+    b.Text = bodyText
+    b.Parent = card
+
+    return card
 end
 
 -- ============================ HITBOX REAL ============================
@@ -689,7 +774,7 @@ local function styleESP(o, dist)
 
     o.hpBg.Visible = ESP.showHealth
     o.hpFg.Visible = ESP.showHealth
-    o.hpBg.BackgroundTransparency = 0.35 + (1 - fadeA)
+    o.hpBg.BackgroundTransparency = math.clamp(0.35 + (1 - fadeA), 0, 1)
     o.hpFg.BackgroundColor3 = colFor(o, "healthHue")
     o.hpFg.BackgroundTransparency = 1 - fadeA
     o.hpBg.Size = UDim2.new(0, ESP.healthWidth, 1, 0)
@@ -702,7 +787,7 @@ local function styleESP(o, dist)
 
     o.box.Visible = ESP.showBox
     o.box.BackgroundColor3 = base
-    o.box.BackgroundTransparency = ESP.boxFill and (ESP.boxFillTransparency + (1 - fadeA)) or 1
+    o.box.BackgroundTransparency = ESP.boxFill and math.clamp(ESP.boxFillTransparency + (1 - fadeA), 0, 1) or 1
     o.box.Size = UDim2.new(1, 0, 1, 0)
 
     o.stroke.Color = base
@@ -919,22 +1004,31 @@ Players.PlayerRemoving:Connect(removeESP)
 -- ============================ PAGINAS ============================
 local pageHB = makePage()
 local pageESP = makePage()
+local pageInfo = makePage()
 pageHB.Visible = true
 
 local tabHB = makeTab("HITBOX", 1)
 local tabESP = makeTab("ESP", 2)
+local tabInfo = makeTab("INFO", 3)
 
 local function selectTab(which)
     pageHB.Visible = which == "hb"
     pageESP.Visible = which == "esp"
+    pageInfo.Visible = which == "info"
+
     tabHB.BackgroundColor3 = which == "hb" and ACCENT or Color3.fromRGB(30, 33, 39)
     tabHB.TextColor3 = which == "hb" and Color3.fromRGB(30, 18, 18) or Color3.fromRGB(160, 166, 178)
+
     tabESP.BackgroundColor3 = which == "esp" and Color3.fromRGB(0, 200, 130) or Color3.fromRGB(30, 33, 39)
     tabESP.TextColor3 = which == "esp" and Color3.fromRGB(12, 26, 18) or Color3.fromRGB(160, 166, 178)
+
+    tabInfo.BackgroundColor3 = which == "info" and Color3.fromRGB(90, 140, 255) or Color3.fromRGB(30, 33, 39)
+    tabInfo.TextColor3 = which == "info" and Color3.fromRGB(12, 18, 30) or Color3.fromRGB(160, 166, 178)
 end
 
 tabHB.MouseButton1Click:Connect(function() selectTab("hb") end)
 tabESP.MouseButton1Click:Connect(function() selectTab("esp") end)
+tabInfo.MouseButton1Click:Connect(function() selectTab("info") end)
 
 -- ============================ CONTENIDO HITBOX ============================
 toggle(pageHB, "Hitbox expander", 1, false, function(v)
@@ -1044,6 +1138,25 @@ slider(pageHB, pageHB, "Color", 10, 0, 360, 0, 0, function(v)
     if HB.enabled then refreshHitboxes() end
 end)
 
+section(pageHB, "Utilidades", 11)
+action(pageHB, "Volverse criminal (TP)", 12, function()
+    local c = LP.Character
+    local root = c and c:FindFirstChild("HumanoidRootPart")
+    if not root then return end
+    root.CFrame = CFrame.new(CRIM_POS)
+end)
+label = nil
+local tpNote = Instance.new("TextLabel")
+tpNote.Size = UDim2.new(1, 0, 0, 16)
+tpNote.BackgroundTransparency = 1
+tpNote.Font = Enum.Font.GothamMedium
+tpNote.TextSize = 10
+tpNote.TextColor3 = Color3.fromRGB(130, 136, 148)
+tpNote.TextXAlignment = Enum.TextXAlignment.Left
+tpNote.Text = "te lleva al punto de escape del patio"
+tpNote.LayoutOrder = 13
+tpNote.Parent = pageHB
+
 -- ============================ CONTENIDO ESP ============================
 toggle(pageESP, "Activar ESP", 1, false, function(v)
     ESP.enabled = v
@@ -1096,6 +1209,17 @@ toggle(pageESP, "Color por equipo", 33, false, function(v) ESP.teamColor = v end
 section(pageESP, "Alcance", 34)
 slider(pageESP, pageESP, "Distancia máxima", 35, 50, 2000, 500, 0, function(v) ESP.maxDist = v end)
 toggle(pageESP, "Desvanecer con la distancia", 36, false, function(v) ESP.fade = v end)
+
+-- ============================ CONTENIDO INFO ============================
+infoCard(pageInfo, 1, "Creador", "script made by: xionyx_12\n(en tiktok / on tiktok)\n\nSi lo compartís, dejá el crédito.")
+
+infoCard(pageInfo, 2, "Qué hace", "Hitbox expander real: agranda la raíz del personaje enemigo en tu cliente, así los tiros que pasan cerca registran. La bala nunca se redirige.\n\nESP configurable con brillo, nombre, equipo, distancia, barra de vida, punto y caja.")
+
+infoCard(pageInfo, 3, "Cómo se usa", "Pestaña HITBOX: activá el expander y elegí los equipos donde querés que aplique.\n\nPestaña ESP: activalo y configurá cada elemento a gusto.\n\nEl botón de Utilidades te lleva al punto de escape para volverte criminal.\n\nLa X cierra el menú y el botón flotante lo vuelve a abrir.")
+
+infoCard(pageInfo, 4, "Notas", "A los presos tranquilos no les entra daño aunque la caja los marque: es del juego, no del script.\n\nSi un jugador está sentado en un auto la hitbox se pausa para no romper el asiento, y vuelve al bajarse.\n\nLa caja visual es solo referencia, el daño lo da el hitbox real.")
+
+infoCard(pageInfo, 5, "Créditos", "Hecho por xionyx_12 en TikTok.\nSi lo ves publicado por otra cuenta, es copia.")
 
 initTeams()
 rebuildTeams()
