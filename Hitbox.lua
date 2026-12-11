@@ -114,7 +114,7 @@ gui.IgnoreGuiInset = true
 gui.Parent = LP:WaitForChild("PlayerGui")
 
 local main = Instance.new("Frame")
-main.Size = UDim2.new(0.92, 0, 0.84, 0)
+main.Size = UDim2.new(0.92, 0, 0.86, 0)
 main.Position = UDim2.new(0.5, 0, 0.5, 0)
 main.AnchorPoint = Vector2.new(0.5, 0.5)
 main.BackgroundColor3 = Color3.fromRGB(19, 21, 25)
@@ -125,7 +125,7 @@ Instance.new("UICorner", main).CornerRadius = UDim.new(0, 16)
 
 local sizeLimit = Instance.new("UISizeConstraint")
 sizeLimit.MinSize = Vector2.new(238, 300)
-sizeLimit.MaxSize = Vector2.new(340, 580)
+sizeLimit.MaxSize = Vector2.new(340, 600)
 sizeLimit.Parent = main
 
 local outline = Instance.new("UIStroke", main)
@@ -160,7 +160,7 @@ title.Font = Enum.Font.GothamBold
 title.TextSize = 16
 title.TextColor3 = Color3.fromRGB(255, 250, 250)
 title.TextXAlignment = Enum.TextXAlignment.Left
-title.Text = "HITBOX + ESP"
+title.Text = "XIONYX HUB"
 title.Parent = header
 
 local subtitle = Instance.new("TextLabel")
@@ -195,7 +195,7 @@ float.BorderSizePixel = 0
 float.Font = Enum.Font.GothamBold
 float.TextSize = 14
 float.TextColor3 = Color3.fromRGB(28, 18, 18)
-float.Text = "HB"
+float.Text = "X"
 float.Visible = false
 float.Parent = gui
 Instance.new("UICorner", float).CornerRadius = UDim.new(1, 0)
@@ -323,59 +323,71 @@ local function makePage()
     return f
 end
 
-local function section(parent, text, order)
+local groupsByPage = {hb = {}, esp = {}}
+
+local function group(parent, pageKey, titleText, order)
     local wrap = Instance.new("Frame")
-    wrap.Size = UDim2.new(1, 0, 0, 20)
+    wrap.Size = UDim2.new(1, 0, 0, 0)
+    wrap.AutomaticSize = Enum.AutomaticSize.Y
     wrap.BackgroundTransparency = 1
     wrap.LayoutOrder = order
     wrap.Parent = parent
 
-    local l = Instance.new("TextLabel")
-    l.Size = UDim2.new(1, -8, 1, 0)
-    l.Position = UDim2.new(0, 8, 0, 0)
-    l.BackgroundTransparency = 1
-    l.Font = Enum.Font.GothamBold
-    l.TextSize = 9
-    l.TextColor3 = Color3.fromRGB(128, 134, 146)
-    l.TextXAlignment = Enum.TextXAlignment.Left
-    l.Text = string.upper(text)
-    l.Parent = wrap
+    local lay = Instance.new("UIListLayout")
+    lay.Padding = UDim.new(0, 6)
+    lay.Parent = wrap
 
-    local mark = Instance.new("Frame")
-    mark.Size = UDim2.new(0, 3, 0, 10)
-    mark.Position = UDim2.new(0, 0, 0.5, -5)
-    mark.BackgroundColor3 = ACCENT
-    mark.BorderSizePixel = 0
-    mark.Parent = wrap
-    Instance.new("UICorner", mark).CornerRadius = UDim.new(1, 0)
+    local head = Instance.new("TextButton")
+    head.Size = UDim2.new(1, 0, 0, 34)
+    head.BackgroundColor3 = Color3.fromRGB(38, 41, 48)
+    head.BorderSizePixel = 0
+    head.Font = Enum.Font.GothamBold
+    head.TextSize = 11
+    head.TextColor3 = Color3.fromRGB(198, 203, 214)
+    head.TextXAlignment = Enum.TextXAlignment.Left
+    head.Text = "  " .. string.upper(titleText)
+    head.Parent = wrap
+    Instance.new("UICorner", head).CornerRadius = UDim.new(0, 10)
 
-    return wrap
-end
+    local mark = Instance.new("TextLabel")
+    mark.Size = UDim2.new(0, 22, 1, 0)
+    mark.Position = UDim2.new(1, -26, 0, 0)
+    mark.BackgroundTransparency = 1
+    mark.Font = Enum.Font.GothamBold
+    mark.TextSize = 14
+    mark.TextColor3 = ACCENT
+    mark.Text = "+"
+    mark.Parent = head
 
-local function action(parent, text, order, cb)
-    local b = Instance.new("TextButton")
-    b.Size = UDim2.new(1, 0, 0, 40)
-    b.BackgroundColor3 = CARD
-    b.BorderSizePixel = 0
-    b.Font = Enum.Font.GothamMedium
-    b.TextSize = 13
-    b.TextColor3 = Color3.fromRGB(228, 230, 236)
-    b.Text = text
-    b.TextXAlignment = Enum.TextXAlignment.Left
-    b.LayoutOrder = order
-    b.Parent = parent
-    Instance.new("UICorner", b).CornerRadius = UDim.new(0, 10)
-    local pad = Instance.new("UIPadding")
-    pad.PaddingLeft = UDim.new(0, 12)
-    pad.Parent = b
-    b.MouseButton1Click:Connect(function()
-        b.BackgroundColor3 = Color3.fromRGB(60, 64, 74)
-        task.delay(0.15, function()
-            b.BackgroundColor3 = CARD
-        end)
-        cb()
+    local content = Instance.new("Frame")
+    content.Size = UDim2.new(1, 0, 0, 0)
+    content.AutomaticSize = Enum.AutomaticSize.Y
+    content.BackgroundTransparency = 1
+    content.Visible = false
+    content.Parent = wrap
+
+    local cl = Instance.new("UIListLayout")
+    cl.Padding = UDim.new(0, 6)
+    cl.Parent = content
+
+    local entry = {head = head, content = content, mark = mark}
+    table.insert(groupsByPage[pageKey], entry)
+
+    head.MouseButton1Click:Connect(function()
+        local opening = not content.Visible
+        for _, other in ipairs(groupsByPage[pageKey]) do
+            if other ~= entry then
+                other.content.Visible = false
+                other.mark.Text = "+"
+                other.head.TextColor3 = Color3.fromRGB(198, 203, 214)
+            end
+        end
+        content.Visible = opening
+        mark.Text = opening and "-" or "+"
+        head.TextColor3 = opening and ACCENT or Color3.fromRGB(198, 203, 214)
     end)
-    return b
+
+    return content
 end
 
 local function toggle(parent, text, order, def, cb)
@@ -404,13 +416,19 @@ local function toggle(parent, text, order, def, cb)
     dot.Parent = b
     Instance.new("UICorner", dot).CornerRadius = UDim.new(1, 0)
 
+    local obj = {}
+    function obj.set(v)
+        state = v
+        b.BackgroundColor3 = v and CARD_ON or CARD
+        dot.BackgroundColor3 = v and Color3.fromRGB(120, 255, 170) or Color3.fromRGB(90, 95, 106)
+        cb(v)
+    end
+    obj.button = b
+
     b.MouseButton1Click:Connect(function()
-        state = not state
-        b.BackgroundColor3 = state and CARD_ON or CARD
-        dot.BackgroundColor3 = state and Color3.fromRGB(120, 255, 170) or Color3.fromRGB(90, 95, 106)
-        cb(state)
+        obj.set(not state)
     end)
-    return b
+    return obj
 end
 
 local function cycle(parent, text, order, options, defIndex, cb)
@@ -431,12 +449,22 @@ local function cycle(parent, text, order, options, defIndex, cb)
     pad.PaddingLeft = UDim.new(0, 12)
     pad.Parent = b
 
+    local obj = {}
+    function obj.set(value)
+        for i, opt in ipairs(options) do
+            if opt == value then idx = i break end
+        end
+        b.Text = text .. "  ·  " .. tostring(options[idx])
+        cb(options[idx])
+    end
+    obj.button = b
+
     b.MouseButton1Click:Connect(function()
         idx = idx % #options + 1
         b.Text = text .. "  ·  " .. tostring(options[idx])
         cb(options[idx])
     end)
-    return b
+    return obj
 end
 
 local function slider(parent, scroll, text, order, min, max, def, dec, cb)
@@ -479,14 +507,21 @@ local function slider(parent, scroll, text, order, min, max, def, dec, cb)
     fill.Parent = bar
     Instance.new("UICorner", fill).CornerRadius = UDim.new(1, 0)
 
-    local dragging = false
-    local function apply(px)
-        local rel = math.clamp((px - bar.AbsolutePosition.X) / bar.AbsoluteSize.X, 0, 1)
-        local v = min + (max - min) * rel
+    local obj = {}
+    function obj.set(v)
+        v = math.clamp(v, min, max)
         if dec == 0 then v = math.floor(v + 0.5) end
+        local rel = (v - min) / (max - min)
         fill.Size = UDim2.new(rel, 0, 1, 0)
         lbl.Text = text .. "  ·  " .. fmt(v)
         cb(v)
+    end
+    obj.holder = holder
+
+    local dragging = false
+    local function apply(px)
+        local rel = math.clamp((px - bar.AbsolutePosition.X) / bar.AbsoluteSize.X, 0, 1)
+        obj.set(min + (max - min) * rel)
     end
 
     bar.InputBegan:Connect(function(i)
@@ -506,7 +541,45 @@ local function slider(parent, scroll, text, order, min, max, def, dec, cb)
         end
     end)
 
-    return holder
+    return obj
+end
+
+local function action(parent, text, order, cb)
+    local b = Instance.new("TextButton")
+    b.Size = UDim2.new(1, 0, 0, 40)
+    b.BackgroundColor3 = CARD
+    b.BorderSizePixel = 0
+    b.Font = Enum.Font.GothamMedium
+    b.TextSize = 13
+    b.TextColor3 = Color3.fromRGB(228, 230, 236)
+    b.Text = text
+    b.TextXAlignment = Enum.TextXAlignment.Left
+    b.LayoutOrder = order
+    b.Parent = parent
+    Instance.new("UICorner", b).CornerRadius = UDim.new(0, 10)
+    local pad = Instance.new("UIPadding")
+    pad.PaddingLeft = UDim.new(0, 12)
+    pad.Parent = b
+    b.MouseButton1Click:Connect(function()
+        b.BackgroundColor3 = Color3.fromRGB(60, 64, 74)
+        task.delay(0.15, function() b.BackgroundColor3 = CARD end)
+        cb()
+    end)
+    return b
+end
+
+local function note(parent, text, order)
+    local l = Instance.new("TextLabel")
+    l.Size = UDim2.new(1, 0, 0, 16)
+    l.BackgroundTransparency = 1
+    l.Font = Enum.Font.GothamMedium
+    l.TextSize = 10
+    l.TextColor3 = Color3.fromRGB(130, 136, 148)
+    l.TextXAlignment = Enum.TextXAlignment.Left
+    l.Text = text
+    l.LayoutOrder = order
+    l.Parent = parent
+    return l
 end
 
 local function infoCard(parent, order, titleText, bodyText)
@@ -1036,24 +1109,22 @@ toggle(pageHB, "Hitbox expander", 1, false, function(v)
     if v then refreshHitboxes() else clearAllHitboxes() end
 end)
 
-local teamSection = section(pageHB, "Equipos", 2)
+local teamContent = group(pageHB, "hb", "Equipos", 2)
 local refreshBtn = Instance.new("TextButton")
-refreshBtn.Size = UDim2.new(0, 24, 0, 16)
-refreshBtn.Position = UDim2.new(1, -24, 0, 2)
+refreshBtn.Size = UDim2.new(1, 0, 0, 30)
 refreshBtn.BackgroundColor3 = Color3.fromRGB(46, 50, 58)
 refreshBtn.BorderSizePixel = 0
-refreshBtn.Font = Enum.Font.GothamBold
+refreshBtn.Font = Enum.Font.GothamMedium
 refreshBtn.TextSize = 11
 refreshBtn.TextColor3 = Color3.fromRGB(225, 227, 232)
-refreshBtn.Text = "R"
-refreshBtn.Parent = teamSection
-Instance.new("UICorner", refreshBtn).CornerRadius = UDim.new(0, 4)
+refreshBtn.Text = "recargar equipos"
+refreshBtn.Parent = teamContent
+Instance.new("UICorner", refreshBtn).CornerRadius = UDim.new(0, 8)
 
 local teamBox = Instance.new("Frame")
 teamBox.Size = UDim2.new(1, 0, 0, 0)
 teamBox.BackgroundTransparency = 1
-teamBox.LayoutOrder = 3
-teamBox.Parent = pageHB
+teamBox.Parent = teamContent
 local teamLayout = Instance.new("UIListLayout")
 teamLayout.Padding = UDim.new(0, 6)
 teamLayout.Parent = teamBox
@@ -1064,16 +1135,8 @@ local function rebuildTeams()
     end
     local list = teamNames()
     if #list == 0 then
-        local l = Instance.new("TextLabel")
-        l.Size = UDim2.new(1, 0, 0, 18)
-        l.BackgroundTransparency = 1
-        l.Font = Enum.Font.GothamMedium
-        l.TextSize = 12
-        l.TextColor3 = Color3.fromRGB(150, 155, 165)
-        l.TextXAlignment = Enum.TextXAlignment.Left
-        l.Text = "cargando equipos... toca R"
-        l.Parent = teamBox
-        teamBox.Size = UDim2.new(1, 0, 0, 18)
+        note(teamBox, "cargando equipos...", 1)
+        teamBox.Size = UDim2.new(1, 0, 0, 16)
         return
     end
     for i, name in ipairs(list) do
@@ -1109,53 +1172,39 @@ Teams.ChildAdded:Connect(function()
     initTeams()
     rebuildTeams()
 end)
-Players.PlayerAdded:Connect(function()
-    task.wait(1)
-    rebuildTeams()
-end)
 
-section(pageHB, "Tamaño", 4)
-slider(pageHB, pageHB, "Tamaño del hitbox", 5, 2, 14, 4, 0, function(v)
+local sizeContent = group(pageHB, "hb", "Tamaño", 3)
+slider(sizeContent, pageHB, "Tamaño del hitbox", 1, 2, 14, 4, 0, function(v)
     HB.size = v
     if HB.enabled then refreshHitboxes() end
 end)
 
-section(pageHB, "Caja visual", 6)
-toggle(pageHB, "Mostrar caja", 7, false, function(v)
+local boxContent = group(pageHB, "hb", "Caja visual", 4)
+toggle(boxContent, "Mostrar caja", 1, false, function(v)
     HB.show = v
     if HB.enabled then refreshHitboxes() end
 end)
-cycle(pageHB, "Forma", 8, {"Block", "Ball", "Cylinder"}, 1, function(v)
+cycle(boxContent, "Forma", 2, {"Block", "Ball", "Cylinder"}, 1, function(v)
     HB.shape = v
     if HB.enabled then refreshHitboxes() end
 end)
-slider(pageHB, pageHB, "Transparencia", 9, 0, 1, 0.6, 2, function(v)
+slider(boxContent, pageHB, "Transparencia", 3, 0, 1, 0.6, 2, function(v)
     HB.transparency = v
     if HB.enabled then refreshHitboxes() end
 end)
-slider(pageHB, pageHB, "Color", 10, 0, 360, 0, 0, function(v)
+slider(boxContent, pageHB, "Color", 4, 0, 360, 0, 0, function(v)
     HB.hue = v
     if HB.enabled then refreshHitboxes() end
 end)
 
-section(pageHB, "Utilidades", 11)
-action(pageHB, "Volverse criminal (TP)", 12, function()
+local utilContent = group(pageHB, "hb", "Utilidades", 5)
+action(utilContent, "Volverse criminal (TP)", 1, function()
     local c = LP.Character
     local root = c and c:FindFirstChild("HumanoidRootPart")
     if not root then return end
     root.CFrame = CFrame.new(CRIM_POS)
 end)
-label = nil
-local tpNote = Instance.new("TextLabel")
-tpNote.Size = UDim2.new(1, 0, 0, 16)
-tpNote.BackgroundTransparency = 1
-tpNote.Font = Enum.Font.GothamMedium
-tpNote.TextSize = 10
-tpNote.TextColor3 = Color3.fromRGB(130, 136, 148)
-tpNote.TextXAlignment = Enum.TextXAlignment.Left
-tpNote.Text = "te lleva al punto de escape del patio"
-tpNote.LayoutOrder = 13
-tpNote.Parent = pageHB
+note(utilContent, "te lleva al punto de escape del patio", 2)
 
 -- ============================ CONTENIDO ESP ============================
 toggle(pageESP, "Activar ESP", 1, false, function(v)
@@ -1167,55 +1216,132 @@ toggle(pageESP, "Activar ESP", 1, false, function(v)
     end
 end)
 
-section(pageESP, "Nombre", 2)
-toggle(pageESP, "Mostrar nombre", 3, true, function(v) ESP.showName = v end)
-slider(pageESP, pageESP, "Color del nombre", 4, 0, 360, 145, 0, function(v) ESP.nameHue = v end)
-toggle(pageESP, "Mostrar equipo", 5, false, function(v) ESP.showTeam = v end)
+local presets = Instance.new("Frame")
+presets.Size = UDim2.new(1, 0, 0, 34)
+presets.BackgroundTransparency = 1
+presets.LayoutOrder = 2
+presets.Parent = pageESP
+local pl = Instance.new("UIListLayout")
+pl.FillDirection = Enum.FillDirection.Horizontal
+pl.Padding = UDim.new(0, 5)
+pl.Parent = presets
 
-section(pageESP, "Distancia", 6)
-toggle(pageESP, "Mostrar distancia", 7, true, function(v) ESP.showDist = v end)
-cycle(pageESP, "Unidad", 8, {"m", "studs"}, 1, function(v) ESP.distUnit = v end)
-slider(pageESP, pageESP, "Color de distancia", 9, 0, 360, 145, 0, function(v) ESP.distHue = v end)
+local refs = {}
 
-section(pageESP, "Vida", 10)
-toggle(pageESP, "Barra de vida", 11, true, function(v) ESP.showHealth = v end)
-slider(pageESP, pageESP, "Color de la barra", 12, 0, 360, 120, 0, function(v) ESP.healthHue = v end)
-slider(pageESP, pageESP, "Ancho de la barra", 13, 1, 8, 3, 0, function(v) ESP.healthWidth = v end)
-toggle(pageESP, "Texto de vida", 14, false, function(v) ESP.showHealthText = v end)
+local function presetBtn(text, order, cb)
+    local b = Instance.new("TextButton")
+    b.Size = UDim2.new(1 / 3, -4, 1, 0)
+    b.BackgroundColor3 = Color3.fromRGB(38, 41, 48)
+    b.BorderSizePixel = 0
+    b.Font = Enum.Font.GothamBold
+    b.TextSize = 10
+    b.TextColor3 = Color3.fromRGB(205, 210, 220)
+    b.Text = text
+    b.LayoutOrder = order
+    b.Parent = presets
+    Instance.new("UICorner", b).CornerRadius = UDim.new(0, 8)
+    b.MouseButton1Click:Connect(function()
+        b.BackgroundColor3 = Color3.fromRGB(60, 64, 74)
+        task.delay(0.15, function() b.BackgroundColor3 = Color3.fromRGB(38, 41, 48) end)
+        cb()
+    end)
+    return b
+end
 
-section(pageESP, "Marca", 15)
-toggle(pageESP, "Punto sobre la cabeza", 16, false, function(v) ESP.showDot = v end)
-slider(pageESP, pageESP, "Color del punto", 17, 0, 360, 145, 0, function(v) ESP.dotHue = v end)
+local nameContent = group(pageESP, "esp", "Nombre", 3)
+refs.showName = toggle(nameContent, "Mostrar nombre", 1, true, function(v) ESP.showName = v end)
+refs.nameHue = slider(nameContent, pageESP, "Color del nombre", 2, 0, 360, 145, 0, function(v) ESP.nameHue = v end)
+refs.showTeam = toggle(nameContent, "Mostrar equipo", 3, false, function(v) ESP.showTeam = v end)
 
-section(pageESP, "Caja", 18)
-toggle(pageESP, "Mostrar caja", 19, false, function(v) ESP.showBox = v end)
-cycle(pageESP, "Estilo de caja", 20, {"Completo", "Esquinas"}, 1, function(v) ESP.boxStyle = v end)
-slider(pageESP, pageESP, "Grosor de caja", 21, 1, 4, 1, 0, function(v) ESP.boxThickness = v end)
-toggle(pageESP, "Relleno de caja", 22, false, function(v) ESP.boxFill = v end)
-slider(pageESP, pageESP, "Transparencia relleno", 23, 0, 1, 0.85, 2, function(v) ESP.boxFillTransparency = v end)
-slider(pageESP, pageESP, "Ancho de caja", 24, 40, 160, 80, 0, function(v) ESP.boxW = v end)
-slider(pageESP, pageESP, "Color de caja", 25, 0, 360, 145, 0, function(v) ESP.hue = v end)
+local distContent = group(pageESP, "esp", "Distancia", 4)
+refs.showDist = toggle(distContent, "Mostrar distancia", 1, true, function(v) ESP.showDist = v end)
+refs.distUnit = cycle(distContent, "Unidad", 2, {"m", "studs"}, 1, function(v) ESP.distUnit = v end)
+refs.distHue = slider(distContent, pageESP, "Color de distancia", 3, 0, 360, 145, 0, function(v) ESP.distHue = v end)
 
-section(pageESP, "Brillo", 26)
-toggle(pageESP, "Brillo", 27, true, function(v) ESP.highlight = v end)
-slider(pageESP, pageESP, "Relleno del brillo", 28, 0, 1, 0.35, 2, function(v) ESP.hlFill = v end)
-toggle(pageESP, "Contorno del brillo", 29, true, function(v) ESP.hlOutline = v end)
+local hpContent = group(pageESP, "esp", "Vida", 5)
+refs.showHealth = toggle(hpContent, "Barra de vida", 1, true, function(v) ESP.showHealth = v end)
+refs.healthHue = slider(hpContent, pageESP, "Color de la barra", 2, 0, 360, 120, 0, function(v) ESP.healthHue = v end)
+refs.healthWidth = slider(hpContent, pageESP, "Ancho de la barra", 3, 1, 8, 3, 0, function(v) ESP.healthWidth = v end)
+refs.showHealthText = toggle(hpContent, "Texto de vida", 4, false, function(v) ESP.showHealthText = v end)
 
-section(pageESP, "Texto", 30)
-slider(pageESP, pageESP, "Tamaño de texto", 31, 10, 22, 14, 0, function(v) ESP.textSize = v end)
-slider(pageESP, pageESP, "Contorno del texto", 32, 0, 1, 0.4, 2, function(v) ESP.textStroke = v end)
-toggle(pageESP, "Color por equipo", 33, false, function(v) ESP.teamColor = v end)
+local dotContent = group(pageESP, "esp", "Marca", 6)
+refs.showDot = toggle(dotContent, "Punto sobre la cabeza", 1, false, function(v) ESP.showDot = v end)
+refs.dotHue = slider(dotContent, pageESP, "Color del punto", 2, 0, 360, 145, 0, function(v) ESP.dotHue = v end)
 
-section(pageESP, "Alcance", 34)
-slider(pageESP, pageESP, "Distancia máxima", 35, 50, 2000, 500, 0, function(v) ESP.maxDist = v end)
-toggle(pageESP, "Desvanecer con la distancia", 36, false, function(v) ESP.fade = v end)
+local eboxContent = group(pageESP, "esp", "Caja", 7)
+refs.showBox = toggle(eboxContent, "Mostrar caja", 1, false, function(v) ESP.showBox = v end)
+refs.boxStyle = cycle(eboxContent, "Estilo de caja", 2, {"Completo", "Esquinas"}, 1, function(v) ESP.boxStyle = v end)
+refs.boxThickness = slider(eboxContent, pageESP, "Grosor de caja", 3, 1, 4, 1, 0, function(v) ESP.boxThickness = v end)
+refs.boxFill = toggle(eboxContent, "Relleno de caja", 4, false, function(v) ESP.boxFill = v end)
+refs.boxFillTransparency = slider(eboxContent, pageESP, "Transparencia relleno", 5, 0, 1, 0.85, 2, function(v) ESP.boxFillTransparency = v end)
+refs.boxW = slider(eboxContent, pageESP, "Ancho de caja", 6, 40, 160, 80, 0, function(v) ESP.boxW = v end)
+refs.hue = slider(eboxContent, pageESP, "Color de caja", 7, 0, 360, 145, 0, function(v) ESP.hue = v end)
+
+local glowContent = group(pageESP, "esp", "Brillo", 8)
+refs.highlight = toggle(glowContent, "Brillo", 1, true, function(v) ESP.highlight = v end)
+refs.hlFill = slider(glowContent, pageESP, "Relleno del brillo", 2, 0, 1, 0.35, 2, function(v) ESP.hlFill = v end)
+refs.hlOutline = toggle(glowContent, "Contorno del brillo", 3, true, function(v) ESP.hlOutline = v end)
+
+local textContent = group(pageESP, "esp", "Texto", 9)
+refs.textSize = slider(textContent, pageESP, "Tamaño de texto", 1, 10, 22, 14, 0, function(v) ESP.textSize = v end)
+refs.textStroke = slider(textContent, pageESP, "Contorno del texto", 2, 0, 1, 0.4, 2, function(v) ESP.textStroke = v end)
+refs.teamColor = toggle(textContent, "Color por equipo", 3, false, function(v) ESP.teamColor = v end)
+
+local rangeContent = group(pageESP, "esp", "Alcance", 10)
+refs.maxDist = slider(rangeContent, pageESP, "Distancia máxima", 1, 50, 2000, 500, 0, function(v) ESP.maxDist = v end)
+refs.fade = toggle(rangeContent, "Desvanecer con la distancia", 2, false, function(v) ESP.fade = v end)
+
+local function applyPreset(kind)
+    if kind == "limpio" then
+        refs.highlight.set(true)
+        refs.hlFill.set(0.28)
+        refs.hlOutline.set(true)
+        refs.showName.set(true)
+        refs.showDist.set(false)
+        refs.showHealth.set(false)
+        refs.showHealthText.set(false)
+        refs.showBox.set(false)
+        refs.showDot.set(true)
+        refs.showTeam.set(false)
+        refs.fade.set(true)
+    elseif kind == "equilibrado" then
+        refs.highlight.set(true)
+        refs.hlFill.set(0.35)
+        refs.hlOutline.set(true)
+        refs.showName.set(true)
+        refs.showDist.set(true)
+        refs.showHealth.set(true)
+        refs.showHealthText.set(false)
+        refs.showBox.set(false)
+        refs.showDot.set(false)
+        refs.showTeam.set(false)
+        refs.fade.set(true)
+    elseif kind == "completo" then
+        refs.highlight.set(true)
+        refs.hlFill.set(0.42)
+        refs.hlOutline.set(true)
+        refs.showName.set(true)
+        refs.showDist.set(true)
+        refs.showHealth.set(true)
+        refs.showHealthText.set(true)
+        refs.showBox.set(true)
+        refs.boxStyle.set("Completo")
+        refs.showDot.set(false)
+        refs.showTeam.set(true)
+        refs.fade.set(false)
+    end
+end
+
+presetBtn("LIMPIO", 1, function() applyPreset("limpio") end)
+presetBtn("MEDIO", 2, function() applyPreset("equilibrado") end)
+presetBtn("COMPLETO", 3, function() applyPreset("completo") end)
 
 -- ============================ CONTENIDO INFO ============================
 infoCard(pageInfo, 1, "Creador", "script made by: xionyx_12\n(en tiktok / on tiktok)\n\nSi lo compartís, dejá el crédito.")
 
 infoCard(pageInfo, 2, "Qué hace", "Hitbox expander real: agranda la raíz del personaje enemigo en tu cliente, así los tiros que pasan cerca registran. La bala nunca se redirige.\n\nESP configurable con brillo, nombre, equipo, distancia, barra de vida, punto y caja.")
 
-infoCard(pageInfo, 3, "Cómo se usa", "Pestaña HITBOX: activá el expander y elegí los equipos donde querés que aplique.\n\nPestaña ESP: activalo y configurá cada elemento a gusto.\n\nEl botón de Utilidades te lleva al punto de escape para volverte criminal.\n\nLa X cierra el menú y el botón flotante lo vuelve a abrir.")
+infoCard(pageInfo, 3, "Cómo se usa", "HITBOX: activá el expander y elegí los equipos donde querés que aplique.\n\nESP: activalo, elegí un preset arriba y ajustá lo que quieras en los grupos.\n\nUtilidades te lleva al punto de escape para volverte criminal.\n\nLa X cierra el menú y el botón flotante lo vuelve a abrir.")
 
 infoCard(pageInfo, 4, "Notas", "A los presos tranquilos no les entra daño aunque la caja los marque: es del juego, no del script.\n\nSi un jugador está sentado en un auto la hitbox se pausa para no romper el asiento, y vuelve al bajarse.\n\nLa caja visual es solo referencia, el daño lo da el hitbox real.")
 
