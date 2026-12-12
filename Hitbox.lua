@@ -1,14 +1,14 @@
 --[[
     PRISON LIFE - HITBOX EXPANDER + ESP
+    UI: NeverloseUI (library de Barlas, discord 5nqs)
     script made by: xionyx_12 (en tiktok / on tiktok)
 ]]
 
 local Players    = game:GetService("Players")
-local RunService = game:GetService("RunService")
-local UIS        = game:GetService("UserInputService")
 local Teams      = game:GetService("Teams")
 local LP         = Players.LocalPlayer
 
+-- limpieza de restos de ejecuciones anteriores
 for _, p in ipairs(workspace:GetChildren()) do
     if p.Name:match("^HB_") then pcall(function() p:Destroy() end) end
 end
@@ -17,620 +17,776 @@ local CRIM_POS = Vector3.new(-980.89, 94.13, 1893.62)
 
 local HB = {
     enabled = false,
-    size = 4,
+    size = 6,
     transparency = 0.6,
     shape = "Block",
-    hue = 0,
-    show = false,
+    offsetY = 0,
+    color = Color3.fromRGB(255, 60, 60),
+    show = true,
     teams = {},
 }
 
 local ESP = {
     enabled = false,
-    hue = 145,
-    teamColor = false,
-    textSize = 14,
-    textStroke = 0.4,
+    color = Color3.fromRGB(0, 220, 150),
+    nameColor = Color3.fromRGB(255, 255, 255),
+    hpColor = Color3.fromRGB(80, 255, 120),
+    hlAlpha = 0.35,
+    walls = true,
     showName = true,
-    nameHue = 145,
-    showTeam = false,
     showDist = true,
-    distHue = 145,
-    distUnit = "m",
     showHealth = true,
-    healthHue = 120,
-    healthWidth = 3,
-    showHealthText = false,
-    showDot = false,
-    dotHue = 145,
-    showBox = false,
-    boxStyle = "Completo",
-    boxThickness = 1,
-    boxFill = false,
-    boxFillTransparency = 0.85,
+    textSize = 13,
+    style = "Completo",
+    fill = false,
+    fillTransparency = 0.85,
     boxW = 80,
-    highlight = true,
-    hlFill = 0.35,
-    hlOutline = true,
-    maxDist = 500,
-    fade = false,
+    maxDist = 600,
+    thickness = 1,
 }
 
-local ACCENT = Color3.fromRGB(255, 78, 78)
-local ACCENT_DARK = Color3.fromRGB(150, 34, 44)
-local CARD = Color3.fromRGB(32, 35, 41)
-local CARD_ON = Color3.fromRGB(0, 92, 60)
+--============================================================
+-- NEVERLOSE UI
+--============================================================
+local Icons = {
+    crosshairs = "rbxassetid://96677288280405",
+    ghost      = "rbxassetid://95400397758754",
+    user       = "rbxassetid://97066657594742",
+    pallet     = "rbxassetid://83365140694071",
+    hammer     = "rbxassetid://118512898552101",
+    code       = "rbxassetid://100793810819046",
+    save       = "rbxassetid://136566823798983",
+    feather    = "rbxassetid://130188814728078",
+    crown      = "rbxassetid://73317911385704",
+    dagger     = "rbxassetid://133081986539088",
+    ad         = "rbxassetid://134916447199398",
+    avatar     = "rbxassetid://0",
+}
 
-local function hueColor(h) return Color3.fromHSV(h / 360, 1, 1) end
-local function isPointer(i)
+local FontURLs = {
+    FontAwesome = "https://raw.githubusercontent.com/B5RLAS/Neverlose/main/Font/FontAwesome.ttf",
+    Museo500    = "https://raw.githubusercontent.com/B5RLAS/Neverlose/main/Font/Museo500.ttf",
+    Museo900    = "https://raw.githubusercontent.com/B5RLAS/Neverlose/main/Font/Museo900.ttf",
+}
+
+local function LoadFont(name)
+    local ok, result = pcall(function()
+        local folder = "NeverloseUI"
+        if isfolder and not isfolder(folder) then makefolder(folder) end
+        local ttf = folder .. "/" .. name .. ".ttf"
+        if not (isfile and isfile(ttf)) then
+            writefile(ttf, game:HttpGet(FontURLs[name]))
+        end
+        local json = folder .. "/" .. name .. ".json"
+        writefile(json, game:GetService("HttpService"):JSONEncode({
+            name = name,
+            faces = { { name = "Regular", weight = 400, style = "normal", assetId = getcustomasset(ttf) } },
+        }))
+        return Font.new(getcustomasset(json), Enum.FontWeight.Regular, Enum.FontStyle.Normal)
+    end)
+    if ok then return result end
+    warn("[NeverloseUI] font load failed (" .. name .. "): " .. tostring(result))
+    return nil
+end
+
+local Fonts = {
+    Museo500    = LoadFont("Museo500"),
+    Museo900    = LoadFont("Museo900"),
+    FontAwesome = LoadFont("FontAwesome"),
+}
+
+local TweenService     = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+local RunService       = game:GetService("RunService")
+local Lighting         = game:GetService("Lighting")
+
+local function rgbf(r, g, b) return Color3.new(r, g, b) end
+local Theme = {
+    Accent        = rgbf(0.30, 0.49, 1.00),
+    Text          = rgbf(1, 1, 1),
+    TextDisabled  = rgbf(0.51, 0.52, 0.56),
+    Border        = rgbf(1, 1, 1),  BorderTransparency = 0.97,
+    FrameInactive = rgbf(0.023, 0.039, 0.070),
+    FrameActive   = rgbf(0.043, 0.070, 0.137),
+    Button        = rgbf(0.031, 0.035, 0.058),
+    ButtonHovered = rgbf(0.050, 0.054, 0.078),
+    ButtonActive  = rgbf(0.070, 0.074, 0.098),
+    GroupBoxBg    = rgbf(0.019, 0.035, 0.062),
+    WindowBg      = Color3.fromRGB(2, 2, 2),
+    Font          = Fonts.Museo500 or Enum.Font.GothamMedium,
+    FontBold      = Fonts.Museo900 or Enum.Font.GothamBlack,
+    TextSize      = 13,
+}
+
+local function New(class, props, children)
+    local o = Instance.new(class)
+    for k, v in pairs(props or {}) do
+        if k == "Font" and typeof(v) == "Font" then
+            o.FontFace = v
+        elseif k ~= "Parent" then
+            o[k] = v
+        end
+    end
+    for _, c in ipairs(children or {}) do c.Parent = o end
+    if props and props.Parent then o.Parent = props.Parent end
+    return o
+end
+
+local function Corner(r) return New("UICorner", { CornerRadius = UDim.new(0, r) }) end
+local function Stroke(color, trans)
+    return New("UIStroke", {
+        Color = color or Theme.Border,
+        Transparency = trans or Theme.BorderTransparency,
+        ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+        Thickness = 1,
+    })
+end
+
+local function Tween(obj, t, props, style)
+    local tw = TweenService:Create(obj, TweenInfo.new(t, style or Enum.EasingStyle.Quad, Enum.EasingDirection.Out), props)
+    tw:Play()
+    return tw
+end
+
+local function Label(props)
+    props.BackgroundTransparency = 1
+    props.Font = props.Font or Theme.Font
+    props.TextSize = props.TextSize or Theme.TextSize
+    props.TextColor3 = props.TextColor3 or Theme.Text
+    props.TextXAlignment = props.TextXAlignment or Enum.TextXAlignment.Left
+    return New("TextLabel", props)
+end
+
+local function Icon(id, size, color, props)
+    props = props or {}
+    props.BackgroundTransparency = 1
+    props.Image = id or ""
+    props.ImageColor3 = color or Theme.Accent
+    props.Size = UDim2.fromOffset(size, size)
+    props.ScaleType = Enum.ScaleType.Fit
+    return New("ImageLabel", props)
+end
+
+local function GetParentGui()
+    local ok, hui = pcall(function() return gethui and gethui() end)
+    if ok and hui then return hui end
+    local ok2, core = pcall(function() return game:GetService("CoreGui") end)
+    if ok2 and core then
+        local test = pcall(function() local f = Instance.new("Folder"); f.Parent = core; f:Destroy() end)
+        if test then return core end
+    end
+    return LP:WaitForChild("PlayerGui")
+end
+
+local Library = { Flags = {}, Icons = Icons, Theme = Theme, ToggleKey = Enum.KeyCode.Insert }
+Library.__index = Library
+
+local function isPtr(i)
     return i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch
 end
 local function isMove(i)
     return i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch
 end
 
-local function teamAllowed(plr)
-    if plr == LP then return false end
-    local name = plr.Team and plr.Team.Name
-    if not name then return true end
-    local v = HB.teams[name]
-    if v == nil then return true end
-    return v
-end
+function Library:CreateWindow(cfg)
+    cfg = cfg or {}
+    local Window = { Tabs = {}, CurrentTab = nil }
 
-local function teamNames()
-    local seen, list = {}, {}
-    for _, t in ipairs(Teams:GetChildren()) do
-        if t:IsA("Team") and not seen[t.Name] then
-            seen[t.Name] = true
-            list[#list + 1] = t.Name
-        end
+    local gui = New("ScreenGui", {
+        Name = "NeverloseUI",
+        ResetOnSpawn = false,
+        ZIndexBehavior = Enum.ZIndexBehavior.Global,
+        IgnoreGuiInset = true,
+        Parent = GetParentGui(),
+    })
+    Window.Gui = gui
+
+    local blur = New("BlurEffect", { Size = 0, Name = "NeverloseBlur", Parent = Lighting })
+    Tween(blur, 0.4, { Size = cfg.Blur or 12 })
+
+    local main = New("Frame", {
+        Name = "Main",
+        Size = UDim2.fromOffset(690, 500),
+        AnchorPoint = Vector2.new(0.5, 0.5),
+        Position = UDim2.fromScale(0.5, 0.5),
+        BackgroundTransparency = 1,
+        Parent = gui,
+    })
+    Window.Main = main
+
+    -- escala automatica para celular
+    local uiScale = New("UIScale", { Parent = main })
+    local function fit()
+        local cam = workspace.CurrentCamera
+        local vp = cam and cam.ViewportSize or Vector2.new(1280, 720)
+        local s = math.min(vp.X / 740, vp.Y / 560)
+        uiScale.Scale = math.clamp(s, 0.40, 1)
     end
-    for _, plr in ipairs(Players:GetPlayers()) do
-        local tn = plr.Team and plr.Team.Name
-        if tn and not seen[tn] then
-            seen[tn] = true
-            list[#list + 1] = tn
-        end
+    fit()
+    if workspace.CurrentCamera then
+        workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(fit)
     end
-    table.sort(list)
-    return list
-end
 
-local function initTeams()
-    for _, name in ipairs(teamNames()) do
-        if HB.teams[name] == nil then
-            HB.teams[name] = (LP.Team == nil or name ~= LP.Team.Name)
-        end
+    local function Panel(x, y, w, h, ox, oy, ew, eh, alpha)
+        local clip = New("Frame", {
+            Size = UDim2.fromOffset(w, h), Position = UDim2.fromOffset(x, y),
+            BackgroundTransparency = 1, ClipsDescendants = true, BorderSizePixel = 0, Parent = main,
+        })
+        New("Frame", {
+            Size = UDim2.fromOffset(w + ew, h + eh), Position = UDim2.fromOffset(ox, oy),
+            BackgroundColor3 = Theme.WindowBg, BackgroundTransparency = alpha, BorderSizePixel = 0, Parent = clip,
+        }, { Corner(8) })
+        return clip
     end
-end
 
--- ============================ GUI ============================
-local gui = Instance.new("ScreenGui")
-gui.Name = "PL_HitboxESP"
-gui.ResetOnSpawn = false
-gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-gui.IgnoreGuiInset = true
-gui.Parent = LP:WaitForChild("PlayerGui")
+    local sidebar = Panel(0, 0, 170, 500, 0, 0, 10, 0, 0.1)
+    local topbar = Panel(170, 0, 520, 60, -10, 0, 10, 10, 0.05)
+    New("Frame", { Size = UDim2.fromOffset(520, 1), Position = UDim2.fromOffset(170, 60), BackgroundColor3 = Theme.WindowBg, BackgroundTransparency = 0.1, BorderSizePixel = 0, Parent = main })
+    local contentBg = Panel(170, 61, 520, 439, -10, -10, 10, 10, 0)
 
-local main = Instance.new("Frame")
-main.Size = UDim2.new(0.92, 0, 0.86, 0)
-main.Position = UDim2.new(0.5, 0, 0.5, 0)
-main.AnchorPoint = Vector2.new(0.5, 0.5)
-main.BackgroundColor3 = Color3.fromRGB(19, 21, 25)
-main.BorderSizePixel = 0
-main.Active = true
-main.Parent = gui
-Instance.new("UICorner", main).CornerRadius = UDim.new(0, 16)
+    local title = cfg.Title or "NEVERLOSE"
+    Label({ Text = title, Font = Theme.FontBold, TextSize = 26, TextColor3 = Theme.Accent,
+        TextXAlignment = Enum.TextXAlignment.Left, Size = UDim2.fromOffset(170, 30), Position = UDim2.fromOffset(15, 17), Parent = main })
+    Label({ Text = title, Font = Theme.FontBold, TextSize = 26, TextColor3 = Theme.Text,
+        TextXAlignment = Enum.TextXAlignment.Left, Size = UDim2.fromOffset(170, 30), Position = UDim2.fromOffset(14, 17), Parent = main })
 
-local sizeLimit = Instance.new("UISizeConstraint")
-sizeLimit.MinSize = Vector2.new(238, 300)
-sizeLimit.MaxSize = Vector2.new(340, 600)
-sizeLimit.Parent = main
+    New("Frame", { Size = UDim2.fromOffset(170, 1), Position = UDim2.fromOffset(0, 450),
+        BackgroundColor3 = Theme.WindowBg, BackgroundTransparency = 0.5, BorderSizePixel = 0, Parent = main })
+    local av = New("ImageLabel", {
+        Size = UDim2.fromOffset(30, 30), Position = UDim2.fromOffset(15, 460),
+        BackgroundColor3 = Theme.FrameActive, Image = cfg.Avatar or Icons.avatar, Parent = main,
+    }, { Corner(100) })
+    if (cfg.Avatar or Icons.avatar) == "rbxassetid://0" then
+        pcall(function()
+            av.Image = Players:GetUserThumbnailAsync(LP.UserId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size48x48)
+        end)
+    end
+    Label({ Text = cfg.User or LP.Name, Size = UDim2.fromOffset(115, 14), Position = UDim2.fromOffset(50, 460), Parent = main })
+    local till = Label({ Text = "Till:", TextColor3 = Theme.TextDisabled, Size = UDim2.fromOffset(25, 14), Position = UDim2.fromOffset(50, 475), Parent = main })
+    till.Size = UDim2.fromOffset(till.TextBounds.X + 4, 14)
+    Label({ Text = cfg.Till or "Lifetime", TextColor3 = Theme.Accent, Size = UDim2.fromOffset(110, 14),
+        Position = UDim2.fromOffset(50 + 26, 475), Parent = main })
 
-local outline = Instance.new("UIStroke", main)
-outline.Color = ACCENT
-outline.Thickness = 1
-outline.Transparency = 0.55
+    local tabList = New("Frame", {
+        Size = UDim2.fromOffset(150, 380), Position = UDim2.fromOffset(10, 70),
+        BackgroundTransparency = 1, Parent = main,
+    }, { New("UIListLayout", { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }) })
+    local order = 0
+    local function nextOrder() order += 1 return order end
 
-local header = Instance.new("Frame")
-header.Size = UDim2.new(1, 0, 0, 46)
-header.BackgroundColor3 = ACCENT
-header.BorderSizePixel = 0
-header.Parent = main
-Instance.new("UICorner", header).CornerRadius = UDim.new(0, 16)
+    local saveBtn = New("TextButton", {
+        Size = UDim2.fromOffset(100, 25), Position = UDim2.fromOffset(190, 20),
+        BackgroundColor3 = Theme.Button, AutoButtonColor = false, Text = "", Parent = main,
+    }, { Corner(4), Stroke() })
+    local saveIcon = Icon(Icons.save, 12, Theme.TextDisabled, { Position = UDim2.fromOffset(24, 6), Parent = saveBtn })
+    local saveTxt = Label({ Text = "Save", TextColor3 = Theme.TextDisabled, Size = UDim2.fromOffset(50, 25), Position = UDim2.fromOffset(42, 0), Parent = saveBtn })
+    saveBtn.MouseEnter:Connect(function() Tween(saveBtn, .15, { BackgroundColor3 = Theme.ButtonHovered }); saveTxt.TextColor3 = Theme.Text; saveIcon.ImageColor3 = Theme.Text end)
+    saveBtn.MouseLeave:Connect(function() Tween(saveBtn, .15, { BackgroundColor3 = Theme.Button }); saveTxt.TextColor3 = Theme.TextDisabled; saveIcon.ImageColor3 = Theme.TextDisabled end)
+    saveBtn.MouseButton1Click:Connect(function() if cfg.OnSave then cfg.OnSave(Library.Flags) end end)
 
-local headerFoot = Instance.new("Frame")
-headerFoot.Size = UDim2.new(1, 0, 0, 14)
-headerFoot.Position = UDim2.new(0, 0, 1, -14)
-headerFoot.BackgroundColor3 = ACCENT
-headerFoot.BorderSizePixel = 0
-headerFoot.Parent = header
+    local closeBtn = New("TextButton", {
+        Size = UDim2.fromOffset(24, 24), Position = UDim2.new(1, -34, 0, 18),
+        BackgroundColor3 = Theme.Button, Text = "×", Font = Theme.FontBold, TextSize = 16,
+        TextColor3 = Theme.TextDisabled, AutoButtonColor = false, Parent = main,
+    }, { Corner(4), Stroke() })
 
-local grad = Instance.new("UIGradient")
-grad.Color = ColorSequence.new(Color3.fromRGB(255, 108, 92), ACCENT_DARK)
-grad.Rotation = 15
-grad.Parent = header
+    local subHolder = New("Frame", { Size = UDim2.fromOffset(240, 25), Position = UDim2.fromOffset(300, 20), BackgroundTransparency = 1, Parent = main })
 
-local title = Instance.new("TextLabel")
-title.Size = UDim2.new(1, -58, 0, 24)
-title.Position = UDim2.new(0, 14, 0, 7)
-title.BackgroundTransparency = 1
-title.Font = Enum.Font.GothamBold
-title.TextSize = 16
-title.TextColor3 = Color3.fromRGB(255, 250, 250)
-title.TextXAlignment = Enum.TextXAlignment.Left
-title.Text = "XIONYX HUB"
-title.Parent = header
+    local pageHolder = New("Frame", {
+        Size = UDim2.fromOffset(490, 404), Position = UDim2.fromOffset(185, 81),
+        BackgroundTransparency = 1, ClipsDescendants = true, Parent = main,
+    })
+    local fade = New("CanvasGroup", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Parent = pageHolder })
 
-local subtitle = Instance.new("TextLabel")
-subtitle.Size = UDim2.new(1, -58, 0, 14)
-subtitle.Position = UDim2.new(0, 14, 0, 27)
-subtitle.BackgroundTransparency = 1
-subtitle.Font = Enum.Font.GothamMedium
-subtitle.TextSize = 9
-subtitle.TextColor3 = Color3.fromRGB(255, 220, 220)
-subtitle.TextXAlignment = Enum.TextXAlignment.Left
-subtitle.Text = "by xionyx_12 (en tiktok / on tiktok)"
-subtitle.Parent = header
+    local function animatePage()
+        fade.GroupTransparency = 1
+        pageHolder.Position = UDim2.fromOffset(185, 81)
+        Tween(fade, 0.35, { GroupTransparency = 0 })
+        Tween(pageHolder, 0.35, { Position = UDim2.fromOffset(185, 76) })
+    end
+    Window.Animate = animatePage
 
-local closeBtn = Instance.new("TextButton")
-closeBtn.Size = UDim2.new(0, 30, 0, 30)
-closeBtn.Position = UDim2.new(1, -40, 0, 8)
-closeBtn.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
-closeBtn.BackgroundTransparency = 0.78
-closeBtn.BorderSizePixel = 0
-closeBtn.Font = Enum.Font.GothamBold
-closeBtn.TextSize = 18
-closeBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
-closeBtn.Text = "x"
-closeBtn.Parent = header
-Instance.new("UICorner", closeBtn).CornerRadius = UDim.new(1, 0)
+    -- boton flotante (celular)
+    local fab = New("TextButton", {
+        Name = "Open", Size = UDim2.fromOffset(44, 44), Position = UDim2.new(1, -56, 0.5, -22),
+        BackgroundColor3 = Theme.FrameActive, Text = "V", Font = Theme.FontBold, TextSize = 18,
+        TextColor3 = Theme.Accent, AutoButtonColor = false, Visible = false, Parent = gui,
+    }, { Corner(22), Stroke(Theme.Accent, 0.5) })
 
-local float = Instance.new("TextButton")
-float.Size = UDim2.new(0, 52, 0, 52)
-float.Position = UDim2.new(1, -68, 0.62, 0)
-float.BackgroundColor3 = ACCENT
-float.BorderSizePixel = 0
-float.Font = Enum.Font.GothamBold
-float.TextSize = 14
-float.TextColor3 = Color3.fromRGB(28, 18, 18)
-float.Text = "X"
-float.Visible = false
-float.Parent = gui
-Instance.new("UICorner", float).CornerRadius = UDim.new(1, 0)
-local floatStroke = Instance.new("UIStroke", float)
-floatStroke.Color = Color3.fromRGB(255, 255, 255)
-floatStroke.Transparency = 0.65
+    local function setVisible(v)
+        main.Visible = v
+        fab.Visible = not v
+        Tween(blur, .3, { Size = v and (cfg.Blur or 12) or 0 })
+    end
+    Window.SetVisible = setVisible
+    closeBtn.MouseButton1Click:Connect(function() setVisible(false) end)
 
-local tabBar = Instance.new("Frame")
-tabBar.Size = UDim2.new(1, -20, 0, 36)
-tabBar.Position = UDim2.new(0, 10, 0, 54)
-tabBar.BackgroundTransparency = 1
-tabBar.Parent = main
-local tabLayout = Instance.new("UIListLayout")
-tabLayout.FillDirection = Enum.FillDirection.Horizontal
-tabLayout.Padding = UDim.new(0, 5)
-tabLayout.Parent = tabBar
+    do
+        local fdrag, fstart, fpos
+        fab.InputBegan:Connect(function(i) if isPtr(i) then fdrag, fstart, fpos = true, i.Position, fab.Position end end)
+        UserInputService.InputChanged:Connect(function(i)
+            if fdrag and isMove(i) then
+                local d = i.Position - fstart
+                fab.Position = UDim2.new(fpos.X.Scale, fpos.X.Offset + d.X, fpos.Y.Scale, fpos.Y.Offset + d.Y)
+            end
+        end)
+        UserInputService.InputEnded:Connect(function(i) if isPtr(i) then fdrag = false end end)
+        fab.MouseButton1Click:Connect(function() setVisible(true) end)
+    end
 
-local body = Instance.new("Frame")
-body.Size = UDim2.new(1, -20, 1, -128)
-body.Position = UDim2.new(0, 10, 0, 96)
-body.BackgroundTransparency = 1
-body.Parent = main
-
-local footer = Instance.new("TextLabel")
-footer.Size = UDim2.new(1, -20, 0, 22)
-footer.Position = UDim2.new(0, 10, 1, -26)
-footer.BackgroundTransparency = 1
-footer.Font = Enum.Font.GothamMedium
-footer.TextSize = 10
-footer.TextColor3 = Color3.fromRGB(120, 126, 138)
-footer.Text = "script made by: xionyx_12 (en tiktok / on tiktok)"
-footer.Parent = main
-
-do
-    local dragging, startPos, startOff
-    header.InputBegan:Connect(function(i)
-        if isPointer(i) then dragging, startPos, startOff = true, i.Position, main.Position end
-    end)
-    UIS.InputChanged:Connect(function(i)
-        if dragging and isMove(i) then
-            local d = i.Position - startPos
-            main.Position = UDim2.new(startOff.X.Scale, startOff.X.Offset + d.X, startOff.Y.Scale, startOff.Y.Offset + d.Y)
-        end
-    end)
-    UIS.InputEnded:Connect(function(i)
-        if isPointer(i) then dragging = false end
-    end)
-end
-
-do
-    local dragging, startPos, startOff, moved
-    float.InputBegan:Connect(function(i)
-        if isPointer(i) then
-            dragging, moved = true, 0
-            startPos, startOff = i.Position, float.Position
-        end
-    end)
-    UIS.InputChanged:Connect(function(i)
-        if dragging and isMove(i) then
-            local d = i.Position - startPos
-            moved = math.max(moved, d.Magnitude)
-            float.Position = UDim2.new(startOff.X.Scale, startOff.X.Offset + d.X, startOff.Y.Scale, startOff.Y.Offset + d.Y)
-        end
-    end)
-    UIS.InputEnded:Connect(function(i)
-        if dragging and isPointer(i) then
-            dragging = false
-            if moved < 12 then
-                main.Visible = true
-                float.Visible = false
+    do
+        local dragging, dragStart, startPos
+        local dragArea = New("Frame", { Size = UDim2.fromOffset(170, 60), BackgroundTransparency = 1, Parent = main })
+        local function begin(input)
+            if isPtr(input) then
+                dragging, dragStart, startPos = true, input.Position, main.Position
+                input.Changed:Connect(function() if input.UserInputState == Enum.UserInputState.End then dragging = false end end)
             end
         end
-    end)
-end
-
-closeBtn.MouseButton1Click:Connect(function()
-    main.Visible = false
-    float.Visible = true
-end)
-
--- ============================ WIDGETS ============================
-local function makeTab(text, order)
-    local b = Instance.new("TextButton")
-    b.Size = UDim2.new(1 / 3, -4, 1, 0)
-    b.BackgroundColor3 = Color3.fromRGB(30, 33, 39)
-    b.BorderSizePixel = 0
-    b.Font = Enum.Font.GothamBold
-    b.TextSize = 11
-    b.TextColor3 = Color3.fromRGB(160, 166, 178)
-    b.Text = text
-    b.LayoutOrder = order
-    b.Parent = tabBar
-    Instance.new("UICorner", b).CornerRadius = UDim.new(0, 10)
-    return b
-end
-
-local function makePage()
-    local f = Instance.new("ScrollingFrame")
-    f.Size = UDim2.new(1, 0, 1, 0)
-    f.BackgroundTransparency = 1
-    f.BorderSizePixel = 0
-    f.ScrollBarThickness = 4
-    f.ScrollBarImageColor3 = ACCENT
-    f.CanvasSize = UDim2.new(0, 0, 0, 0)
-    pcall(function() f.AutomaticCanvasSize = Enum.AutomaticSize.Y end)
-    f.ScrollingDirection = Enum.ScrollingDirection.Y
-    f.Visible = false
-    f.Parent = body
-    local l = Instance.new("UIListLayout")
-    l.Padding = UDim.new(0, 6)
-    l.SortOrder = Enum.SortOrder.LayoutOrder
-    l.Parent = f
-    local pad = Instance.new("UIPadding")
-    pad.PaddingBottom = UDim.new(0, 14)
-    pad.Parent = f
-
-    task.spawn(function()
-        while f.Parent do
-            task.wait(0.5)
-            local h = l.AbsoluteContentSize.Y
-            if h > 0 then f.CanvasSize = UDim2.new(0, 0, 0, h + 20) end
-        end
-    end)
-
-    return f
-end
-
-local groupsByPage = {hb = {}, esp = {}}
-
-local function group(parent, pageKey, titleText, order)
-    local wrap = Instance.new("Frame")
-    wrap.Size = UDim2.new(1, 0, 0, 0)
-    wrap.AutomaticSize = Enum.AutomaticSize.Y
-    wrap.BackgroundTransparency = 1
-    wrap.LayoutOrder = order
-    wrap.Parent = parent
-
-    local lay = Instance.new("UIListLayout")
-    lay.Padding = UDim.new(0, 6)
-    lay.Parent = wrap
-
-    local head = Instance.new("TextButton")
-    head.Size = UDim2.new(1, 0, 0, 34)
-    head.BackgroundColor3 = Color3.fromRGB(38, 41, 48)
-    head.BorderSizePixel = 0
-    head.Font = Enum.Font.GothamBold
-    head.TextSize = 11
-    head.TextColor3 = Color3.fromRGB(198, 203, 214)
-    head.TextXAlignment = Enum.TextXAlignment.Left
-    head.Text = "  " .. string.upper(titleText)
-    head.Parent = wrap
-    Instance.new("UICorner", head).CornerRadius = UDim.new(0, 10)
-
-    local mark = Instance.new("TextLabel")
-    mark.Size = UDim2.new(0, 22, 1, 0)
-    mark.Position = UDim2.new(1, -26, 0, 0)
-    mark.BackgroundTransparency = 1
-    mark.Font = Enum.Font.GothamBold
-    mark.TextSize = 14
-    mark.TextColor3 = ACCENT
-    mark.Text = "+"
-    mark.Parent = head
-
-    local content = Instance.new("Frame")
-    content.Size = UDim2.new(1, 0, 0, 0)
-    content.AutomaticSize = Enum.AutomaticSize.Y
-    content.BackgroundTransparency = 1
-    content.Visible = false
-    content.Parent = wrap
-
-    local cl = Instance.new("UIListLayout")
-    cl.Padding = UDim.new(0, 6)
-    cl.Parent = content
-
-    local entry = {head = head, content = content, mark = mark}
-    table.insert(groupsByPage[pageKey], entry)
-
-    head.MouseButton1Click:Connect(function()
-        local opening = not content.Visible
-        for _, other in ipairs(groupsByPage[pageKey]) do
-            if other ~= entry then
-                other.content.Visible = false
-                other.mark.Text = "+"
-                other.head.TextColor3 = Color3.fromRGB(198, 203, 214)
+        dragArea.InputBegan:Connect(begin)
+        topbar.InputBegan:Connect(begin)
+        UserInputService.InputChanged:Connect(function(input)
+            if dragging and isMove(input) then
+                local d = input.Position - dragStart
+                main.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + d.X, startPos.Y.Scale, startPos.Y.Offset + d.Y)
             end
-        end
-        content.Visible = opening
-        mark.Text = opening and "-" or "+"
-        head.TextColor3 = opening and ACCENT or Color3.fromRGB(198, 203, 214)
-    end)
-
-    return content
-end
-
-local function toggle(parent, text, order, def, cb)
-    local state = def
-    local b = Instance.new("TextButton")
-    b.Size = UDim2.new(1, 0, 0, 40)
-    b.BackgroundColor3 = state and CARD_ON or CARD
-    b.BorderSizePixel = 0
-    b.Font = Enum.Font.GothamMedium
-    b.TextSize = 13
-    b.TextColor3 = Color3.fromRGB(228, 230, 236)
-    b.Text = text
-    b.TextXAlignment = Enum.TextXAlignment.Left
-    b.LayoutOrder = order
-    b.Parent = parent
-    Instance.new("UICorner", b).CornerRadius = UDim.new(0, 10)
-    local pad = Instance.new("UIPadding")
-    pad.PaddingLeft = UDim.new(0, 12)
-    pad.Parent = b
-
-    local dot = Instance.new("Frame")
-    dot.Size = UDim2.new(0, 8, 0, 8)
-    dot.Position = UDim2.new(1, -18, 0.5, -4)
-    dot.BackgroundColor3 = state and Color3.fromRGB(120, 255, 170) or Color3.fromRGB(90, 95, 106)
-    dot.BorderSizePixel = 0
-    dot.Parent = b
-    Instance.new("UICorner", dot).CornerRadius = UDim.new(1, 0)
-
-    local obj = {}
-    function obj.set(v)
-        state = v
-        b.BackgroundColor3 = v and CARD_ON or CARD
-        dot.BackgroundColor3 = v and Color3.fromRGB(120, 255, 170) or Color3.fromRGB(90, 95, 106)
-        cb(v)
-    end
-    obj.button = b
-
-    b.MouseButton1Click:Connect(function()
-        obj.set(not state)
-    end)
-    return obj
-end
-
-local function cycle(parent, text, order, options, defIndex, cb)
-    local idx = defIndex or 1
-    local b = Instance.new("TextButton")
-    b.Size = UDim2.new(1, 0, 0, 40)
-    b.BackgroundColor3 = CARD
-    b.BorderSizePixel = 0
-    b.Font = Enum.Font.GothamMedium
-    b.TextSize = 13
-    b.TextColor3 = Color3.fromRGB(228, 230, 236)
-    b.TextXAlignment = Enum.TextXAlignment.Left
-    b.Text = text .. "  ·  " .. tostring(options[idx])
-    b.LayoutOrder = order
-    b.Parent = parent
-    Instance.new("UICorner", b).CornerRadius = UDim.new(0, 10)
-    local pad = Instance.new("UIPadding")
-    pad.PaddingLeft = UDim.new(0, 12)
-    pad.Parent = b
-
-    local obj = {}
-    function obj.set(value)
-        for i, opt in ipairs(options) do
-            if opt == value then idx = i break end
-        end
-        b.Text = text .. "  ·  " .. tostring(options[idx])
-        cb(options[idx])
-    end
-    obj.button = b
-
-    b.MouseButton1Click:Connect(function()
-        idx = idx % #options + 1
-        b.Text = text .. "  ·  " .. tostring(options[idx])
-        cb(options[idx])
-    end)
-    return obj
-end
-
-local function slider(parent, scroll, text, order, min, max, def, dec, cb)
-    local holder = Instance.new("Frame")
-    holder.Size = UDim2.new(1, 0, 0, 46)
-    holder.BackgroundColor3 = CARD
-    holder.BorderSizePixel = 0
-    holder.LayoutOrder = order
-    holder.Parent = parent
-    Instance.new("UICorner", holder).CornerRadius = UDim.new(0, 10)
-
-    local function fmt(v)
-        if dec == 0 then return tostring(math.floor(v + 0.5)) end
-        return string.format("%." .. dec .. "f", v)
+        end)
     end
 
-    local lbl = Instance.new("TextLabel")
-    lbl.Size = UDim2.new(1, -16, 0, 17)
-    lbl.Position = UDim2.new(0, 12, 0, 5)
-    lbl.BackgroundTransparency = 1
-    lbl.Font = Enum.Font.GothamMedium
-    lbl.TextSize = 12
-    lbl.TextColor3 = Color3.fromRGB(196, 200, 210)
-    lbl.TextXAlignment = Enum.TextXAlignment.Left
-    lbl.Text = text .. "  ·  " .. fmt(def)
-    lbl.Parent = holder
-
-    local bar = Instance.new("Frame")
-    bar.Size = UDim2.new(1, -24, 0, 10)
-    bar.Position = UDim2.new(0, 12, 0, 27)
-    bar.BackgroundColor3 = Color3.fromRGB(56, 60, 70)
-    bar.BorderSizePixel = 0
-    bar.Parent = holder
-    Instance.new("UICorner", bar).CornerRadius = UDim.new(1, 0)
-
-    local fill = Instance.new("Frame")
-    fill.Size = UDim2.new((def - min) / (max - min), 0, 1, 0)
-    fill.BackgroundColor3 = ACCENT
-    fill.BorderSizePixel = 0
-    fill.Parent = bar
-    Instance.new("UICorner", fill).CornerRadius = UDim.new(1, 0)
-
-    local obj = {}
-    function obj.set(v)
-        v = math.clamp(v, min, max)
-        if dec == 0 then v = math.floor(v + 0.5) end
-        local rel = (v - min) / (max - min)
-        fill.Size = UDim2.new(rel, 0, 1, 0)
-        lbl.Text = text .. "  ·  " .. fmt(v)
-        cb(v)
-    end
-    obj.holder = holder
-
-    local dragging = false
-    local function apply(px)
-        local rel = math.clamp((px - bar.AbsolutePosition.X) / bar.AbsoluteSize.X, 0, 1)
-        obj.set(min + (max - min) * rel)
-    end
-
-    bar.InputBegan:Connect(function(i)
-        if isPointer(i) then
-            dragging = true
-            scroll.ScrollingEnabled = false
-            apply(i.Position.X)
-        end
-    end)
-    UIS.InputChanged:Connect(function(i)
-        if dragging and isMove(i) then apply(i.Position.X) end
-    end)
-    UIS.InputEnded:Connect(function(i)
-        if dragging and isPointer(i) then
-            dragging = false
-            scroll.ScrollingEnabled = true
+    UserInputService.InputBegan:Connect(function(input, gp)
+        if not gp and input.KeyCode == Library.ToggleKey then
+            setVisible(not main.Visible)
         end
     end)
 
-    return obj
-end
-
-local function action(parent, text, order, cb)
-    local b = Instance.new("TextButton")
-    b.Size = UDim2.new(1, 0, 0, 40)
-    b.BackgroundColor3 = CARD
-    b.BorderSizePixel = 0
-    b.Font = Enum.Font.GothamMedium
-    b.TextSize = 13
-    b.TextColor3 = Color3.fromRGB(228, 230, 236)
-    b.Text = text
-    b.TextXAlignment = Enum.TextXAlignment.Left
-    b.LayoutOrder = order
-    b.Parent = parent
-    Instance.new("UICorner", b).CornerRadius = UDim.new(0, 10)
-    local pad = Instance.new("UIPadding")
-    pad.PaddingLeft = UDim.new(0, 12)
-    pad.Parent = b
-    b.MouseButton1Click:Connect(function()
-        b.BackgroundColor3 = Color3.fromRGB(60, 64, 74)
-        task.delay(0.15, function() b.BackgroundColor3 = CARD end)
-        cb()
-    end)
-    return b
-end
-
-local function note(parent, text, order)
-    local l = Instance.new("TextLabel")
-    l.Size = UDim2.new(1, 0, 0, 16)
-    l.BackgroundTransparency = 1
-    l.Font = Enum.Font.GothamMedium
-    l.TextSize = 10
-    l.TextColor3 = Color3.fromRGB(130, 136, 148)
-    l.TextXAlignment = Enum.TextXAlignment.Left
-    l.Text = text
-    l.LayoutOrder = order
-    l.Parent = parent
-    return l
-end
-
-local function infoCard(parent, order, titleText, bodyText)
-    local card = Instance.new("Frame")
-    card.Size = UDim2.new(1, 0, 0, 0)
-    card.AutomaticSize = Enum.AutomaticSize.Y
-    card.BackgroundColor3 = CARD
-    card.BorderSizePixel = 0
-    card.LayoutOrder = order
-    card.Parent = parent
-    Instance.new("UICorner", card).CornerRadius = UDim.new(0, 10)
-
-    local pad = Instance.new("UIPadding")
-    pad.PaddingLeft = UDim.new(0, 12)
-    pad.PaddingRight = UDim.new(0, 12)
-    pad.PaddingTop = UDim.new(0, 9)
-    pad.PaddingBottom = UDim.new(0, 9)
-    pad.Parent = card
-
-    local lay = Instance.new("UIListLayout")
-    lay.Padding = UDim.new(0, 4)
-    lay.Parent = card
-
-    if titleText then
-        local t = Instance.new("TextLabel")
-        t.Size = UDim2.new(1, 0, 0, 15)
-        t.BackgroundTransparency = 1
-        t.Font = Enum.Font.GothamBold
-        t.TextSize = 12
-        t.TextColor3 = ACCENT
-        t.TextXAlignment = Enum.TextXAlignment.Left
-        t.Text = titleText
-        t.Parent = card
+    function Window:AddCategory(name)
+        if order > 0 then
+            New("Frame", { Size = UDim2.fromOffset(150, 8), BackgroundTransparency = 1, LayoutOrder = nextOrder(), Parent = tabList })
+        end
+        local t = Label({ Text = name, TextTransparency = 0.5, Size = UDim2.fromOffset(150, 16),
+            LayoutOrder = nextOrder(), Parent = tabList })
+        New("UIPadding", { PaddingLeft = UDim.new(0, 10), Parent = t })
     end
 
-    local b = Instance.new("TextLabel")
-    b.Size = UDim2.new(1, 0, 0, 0)
-    b.AutomaticSize = Enum.AutomaticSize.Y
-    b.BackgroundTransparency = 1
-    b.Font = Enum.Font.Gotham
-    b.TextSize = 11
-    b.TextWrapped = true
-    b.TextColor3 = Color3.fromRGB(190, 195, 205)
-    b.TextXAlignment = Enum.TextXAlignment.Left
-    b.Text = bodyText
-    b.Parent = card
+    function Window:AddTab(name, icon)
+        local Tab = { Subtabs = {}, Current = nil }
 
-    return card
+        local btn = New("TextButton", {
+            Size = UDim2.fromOffset(150, 30), BackgroundColor3 = Theme.FrameActive, BackgroundTransparency = 1,
+            AutoButtonColor = false, Text = "", LayoutOrder = nextOrder(), Parent = tabList,
+        }, { Corner(5) })
+        Icon(icon or "", 14, Theme.Accent, { Position = UDim2.fromOffset(10, 8), Parent = btn })
+        Label({ Text = name, Size = UDim2.fromOffset(110, 30), Position = UDim2.fromOffset(35, 0), Parent = btn })
+
+        local subBar = New("Frame", {
+            Size = UDim2.fromScale(1, 1), BackgroundColor3 = Theme.Button, Visible = false, Parent = subHolder,
+        }, { Corner(4), Stroke(), New("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, SortOrder = Enum.SortOrder.LayoutOrder }) })
+
+        Tab.Button, Tab.SubBar = btn, subBar
+
+        local function layoutSubs()
+            local n = #Tab.Subtabs
+            subBar.Visible = n > 0 and Window.CurrentTab == Tab
+            for _, s in ipairs(Tab.Subtabs) do s.Button.Size = UDim2.new(1 / math.max(n, 1), 0, 1, 0) end
+        end
+
+        function Tab:Select()
+            if Window.CurrentTab == Tab then return end
+            for _, t in ipairs(Window.Tabs) do
+                Tween(t.Button, .3, { BackgroundTransparency = 1 })
+                t.SubBar.Visible = false
+                for _, s in ipairs(t.Subtabs) do s.Page.Visible = false end
+            end
+            Window.CurrentTab = Tab
+            Tween(btn, .3, { BackgroundTransparency = 0.5 })
+            layoutSubs()
+            if Tab.Current then Tab.Current.Page.Visible = true elseif Tab.Subtabs[1] then Tab.Subtabs[1]:Select() end
+            animatePage()
+        end
+        btn.MouseButton1Click:Connect(function() Tab:Select() end)
+
+        function Tab:AddSubtab(sname)
+            local Sub = {}
+            local sb = New("TextButton", {
+                BackgroundColor3 = Theme.FrameActive, BackgroundTransparency = 1, AutoButtonColor = false,
+                Text = sname, Font = Theme.Font, TextSize = Theme.TextSize, TextColor3 = Theme.TextDisabled,
+                LayoutOrder = #Tab.Subtabs + 1, Parent = subBar,
+            }, { Corner(4) })
+
+            local page = New("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Visible = false, Parent = fade })
+            local function column(x)
+                return New("ScrollingFrame", {
+                    Size = UDim2.fromOffset(241, 404), Position = UDim2.fromOffset(x, 0),
+                    BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 0,
+                    CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, Parent = page,
+                }, { New("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }) })
+            end
+            Sub.Left, Sub.Right = column(0), column(249)
+            Sub.Button, Sub.Page = sb, page
+
+            function Sub:Select()
+                for _, s in ipairs(Tab.Subtabs) do
+                    s.Page.Visible = false
+                    Tween(s.Button, .3, { BackgroundTransparency = 1 })
+                    s.Button.TextColor3 = Theme.TextDisabled
+                end
+                Tab.Current = Sub
+                page.Visible = true
+                Tween(sb, .3, { BackgroundTransparency = 0.2 })
+                sb.TextColor3 = Theme.Text
+                animatePage()
+            end
+            sb.MouseButton1Click:Connect(function() Sub:Select() end)
+
+            function Sub:AddGroup(gname, gicon, side, height)
+                local col = (side == "Right") and Sub.Right or Sub.Left
+                local G = {}
+                local holder = New("Frame", {
+                    Size = UDim2.fromOffset(241, height or 404), BackgroundTransparency = 1,
+                    LayoutOrder = #col:GetChildren(), Parent = col,
+                })
+                local tx = 12
+                if gicon then
+                    Icon(gicon, 12, Theme.Text, { Position = UDim2.fromOffset(12, 2), ImageTransparency = 0.5, Parent = holder })
+                    tx = 28
+                end
+                Label({ Text = gname, TextTransparency = 0.5, Size = UDim2.fromOffset(200, 16), Position = UDim2.fromOffset(tx, 0), Parent = holder })
+                local box = New("Frame", {
+                    Size = UDim2.new(1, 0, 1, -20), Position = UDim2.fromOffset(0, 20),
+                    BackgroundColor3 = Theme.GroupBoxBg, BorderSizePixel = 0, Parent = holder,
+                }, { Corner(6), Stroke() })
+                local list = New("ScrollingFrame", {
+                    Size = UDim2.new(1, -24, 1, -1), Position = UDim2.fromOffset(12, 1),
+                    BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 0,
+                    CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, Parent = box,
+                }, {
+                    New("UIListLayout", { Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder }),
+                    New("UIPadding", { PaddingTop = UDim.new(0, 10), PaddingBottom = UDim.new(0, 10) }),
+                })
+                local n = 0
+                local function row(h)
+                    n += 1
+                    return New("Frame", { Size = UDim2.new(1, 0, 0, h), BackgroundTransparency = 1, LayoutOrder = n, Parent = list })
+                end
+                local function flag(f, v) if f then Library.Flags[f] = v end end
+                G.List, G.Row = list, row
+
+                function G:AddCheckbox(o)
+                    o = type(o) == "string" and { Name = o } or o
+                    local state = o.Default or false
+                    local r = row(17)
+                    local lbl = Label({ Text = o.Name, Size = UDim2.new(1, -40, 1, 0), TextColor3 = state and Theme.Text or Theme.TextDisabled, Parent = r })
+                    local sw = New("TextButton", {
+                        Size = UDim2.fromOffset(30, 17), Position = UDim2.new(1, -30, 0, 0),
+                        BackgroundColor3 = Theme.FrameInactive, AutoButtonColor = false, Text = "", Parent = r,
+                    }, { Corner(10), Stroke() })
+                    local knob = New("Frame", {
+                        Size = UDim2.fromOffset(14, 14), AnchorPoint = Vector2.new(0.5, 0.5),
+                        Position = UDim2.new(0, 8, 0.5, 0), BackgroundColor3 = Theme.TextDisabled, Parent = sw,
+                    }, { Corner(7) })
+                    local obj = {}
+                    function obj:Set(v)
+                        state = v
+                        Tween(sw, .25, { BackgroundColor3 = v and Theme.FrameActive or Theme.FrameInactive })
+                        Tween(knob, .25, { Position = UDim2.new(0, v and 22 or 8, 0.5, 0), BackgroundColor3 = v and Theme.Accent or Theme.TextDisabled })
+                        lbl.TextColor3 = v and Theme.Text or Theme.TextDisabled
+                        flag(o.Flag, v)
+                        if o.Callback then task.spawn(o.Callback, v) end
+                    end
+                    function obj:Get() return state end
+                    sw.MouseButton1Click:Connect(function() obj:Set(not state) end)
+                    if state then sw.BackgroundColor3 = Theme.FrameActive; knob.Position = UDim2.new(0, 22, 0.5, 0); knob.BackgroundColor3 = Theme.Accent end
+                    flag(o.Flag, state)
+                    return obj
+                end
+
+                function G:AddSlider(o)
+                    local min, max = o.Min or 0, o.Max or 100
+                    local val = math.clamp(o.Default or min, min, max)
+                    local suffix = o.Suffix or ""
+                    local r = row(16)
+                    Label({ Text = o.Name, TextColor3 = Theme.TextDisabled, Size = UDim2.new(1, -135, 1, 0), Parent = r })
+                    local bar = New("TextButton", {
+                        Size = UDim2.fromOffset(92, 4), Position = UDim2.new(1, -130, 0, 6),
+                        BackgroundColor3 = Theme.FrameActive, AutoButtonColor = false, Text = "", Parent = r,
+                    }, { Corner(5) })
+                    local fill = New("Frame", { Size = UDim2.new(0, 0, 1, 0), BackgroundColor3 = Theme.Accent, BorderSizePixel = 0, Parent = bar }, { Corner(5) })
+                    local grab = New("Frame", {
+                        Size = UDim2.fromOffset(12, 12), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0, -2, 0.5, 0),
+                        BackgroundColor3 = Theme.Accent, Parent = bar,
+                    }, { Corner(6) })
+                    local box = New("Frame", {
+                        Size = UDim2.fromOffset(30, 17), Position = UDim2.new(1, -30, 0, 1),
+                        BackgroundColor3 = Theme.FrameInactive, Parent = r,
+                    }, { Corner(4), Stroke() })
+                    local vt = Label({ Text = "", TextSize = 12, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1), Parent = box })
+                    local obj = {}
+                    function obj:Set(v, instant)
+                        v = math.clamp(v, min, max)
+                        if not o.Decimals then v = math.floor(v + 0.5) else v = math.floor(v * 10 ^ o.Decimals + .5) / 10 ^ o.Decimals end
+                        val = v
+                        local p = (v - min) / (max - min)
+                        local t = instant and 0 or .12
+                        Tween(fill, t, { Size = UDim2.new(p, 0, 1, 0) })
+                        Tween(grab, t, { Position = UDim2.new(p, -2, 0.5, 0) })
+                        vt.Text = tostring(v) .. suffix
+                        flag(o.Flag, v)
+                        if o.Callback then task.spawn(o.Callback, v) end
+                    end
+                    function obj:Get() return val end
+                    local sliding = false
+                    local function update(x) obj:Set(min + (max - min) * math.clamp((x - bar.AbsolutePosition.X) / bar.AbsoluteSize.X, 0, 1)) end
+                    bar.InputBegan:Connect(function(i) if isPtr(i) then sliding = true; update(i.Position.X) end end)
+                    UserInputService.InputEnded:Connect(function(i) if isPtr(i) then sliding = false end end)
+                    UserInputService.InputChanged:Connect(function(i)
+                        if sliding and isMove(i) then update(i.Position.X) end
+                    end)
+                    obj:Set(val, true)
+                    return obj
+                end
+
+                function G:AddDropdown(o)
+                    local items = o.Items or {}
+                    local sel = o.Default or items[1]
+                    local r = row(20)
+                    r.ZIndex = 5
+                    Label({ Text = o.Name, TextColor3 = Theme.TextDisabled, Size = UDim2.new(1, -135, 1, 0), Parent = r })
+                    local box = New("TextButton", {
+                        Size = UDim2.fromOffset(130, 20), Position = UDim2.new(1, -130, 0, 0),
+                        BackgroundColor3 = Theme.FrameInactive, AutoButtonColor = false, Text = "", Parent = r,
+                    }, { Corner(3), Stroke() })
+                    local pv = Label({ Text = tostring(sel or ""), TextColor3 = Theme.TextDisabled, ClipsDescendants = true,
+                        Size = UDim2.new(1, -24, 1, 0), Position = UDim2.fromOffset(4, 0), Parent = box })
+                    Label({ Text = "▼", TextSize = 9, TextXAlignment = Enum.TextXAlignment.Center,
+                        Size = UDim2.fromOffset(14, 20), Position = UDim2.new(1, -17, 0, 0), Parent = box })
+
+                    local popup = New("ScrollingFrame", {
+                        Visible = false, ZIndex = 50, Size = UDim2.fromOffset(130, 0),
+                        BackgroundColor3 = Theme.FrameInactive, BackgroundTransparency = 0.1, BorderSizePixel = 0,
+                        ScrollBarThickness = 2, ScrollBarImageColor3 = Theme.Accent,
+                        CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, Parent = gui,
+                    }, { Corner(3), Stroke(), New("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder }) })
+                    local obj, open = {}, false
+                    local function build()
+                        for _, c in ipairs(popup:GetChildren()) do if c:IsA("TextButton") then c:Destroy() end end
+                        for i, it in ipairs(items) do
+                            local b = New("TextButton", {
+                                Size = UDim2.new(1, 0, 0, 20), BackgroundColor3 = Theme.FrameActive,
+                                BackgroundTransparency = (it == sel) and 0.3 or 1, AutoButtonColor = false, ZIndex = 51,
+                                Text = "  " .. tostring(it), Font = Theme.Font, TextSize = Theme.TextSize,
+                                TextColor3 = (it == sel) and Theme.Text or Theme.TextDisabled,
+                                TextXAlignment = Enum.TextXAlignment.Left, LayoutOrder = i, Parent = popup,
+                            })
+                            b.MouseEnter:Connect(function() if it ~= sel then b.TextColor3 = Theme.Text end end)
+                            b.MouseLeave:Connect(function() if it ~= sel then b.TextColor3 = Theme.TextDisabled end end)
+                            b.MouseButton1Click:Connect(function() obj:Set(it); obj:Close() end)
+                        end
+                    end
+                    function obj:Close()
+                        open = false
+                        Tween(popup, .15, { Size = UDim2.fromOffset(130, 0) }).Completed:Connect(function() if not open then popup.Visible = false end end)
+                    end
+                    function obj:Open()
+                        open = true
+                        build()
+                        local ap = box.AbsolutePosition
+                        popup.Position = UDim2.fromOffset(ap.X, ap.Y + 22)
+                        popup.Visible = true
+                        Tween(popup, .2, { Size = UDim2.fromOffset(130, math.min(#items, 8) * 20) })
+                    end
+                    function obj:Set(v)
+                        sel = v; pv.Text = tostring(v)
+                        flag(o.Flag, v)
+                        if o.Callback then task.spawn(o.Callback, v) end
+                    end
+                    function obj:Refresh(newItems) items = newItems; if open then build() end end
+                    function obj:Get() return sel end
+                    box.MouseEnter:Connect(function() Tween(box, .2, { BackgroundColor3 = Theme.FrameInactive:Lerp(Theme.FrameActive, .5) }) end)
+                    box.MouseLeave:Connect(function() Tween(box, .2, { BackgroundColor3 = Theme.FrameInactive }) end)
+                    box.MouseButton1Click:Connect(function() if open then obj:Close() else obj:Open() end end)
+                    UserInputService.InputBegan:Connect(function(i)
+                        if open and i.UserInputType == Enum.UserInputType.MouseButton1 then
+                            local m, p, s = i.Position, popup.AbsolutePosition, popup.AbsoluteSize
+                            local b, bs = box.AbsolutePosition, box.AbsoluteSize
+                            local inPop = m.X >= p.X and m.X <= p.X + s.X and m.Y >= p.Y and m.Y <= p.Y + s.Y
+                            local inBox = m.X >= b.X and m.X <= b.X + bs.X and m.Y >= b.Y and m.Y <= b.Y + bs.Y
+                            if not inPop and not inBox then obj:Close() end
+                        end
+                    end)
+                    flag(o.Flag, sel)
+                    return obj
+                end
+                G.AddCombo = G.AddDropdown
+
+                function G:AddTextbox(o)
+                    local r = row(20)
+                    Label({ Text = o.Name, TextColor3 = Theme.TextDisabled, Size = UDim2.new(1, -135, 1, 0), Parent = r })
+                    local frame = New("Frame", {
+                        Size = UDim2.fromOffset(130, 20), Position = UDim2.new(1, -130, 0, 0),
+                        BackgroundColor3 = Theme.FrameInactive, Parent = r,
+                    }, { Corner(3), Stroke() })
+                    local tb = New("TextBox", {
+                        Size = UDim2.new(1, -8, 1, 0), Position = UDim2.fromOffset(4, 0), BackgroundTransparency = 1,
+                        Text = o.Default or "", PlaceholderText = o.Placeholder or "", ClearTextOnFocus = false,
+                        Font = Theme.Font, TextSize = Theme.TextSize, TextColor3 = Theme.Text,
+                        PlaceholderColor3 = Theme.TextDisabled, TextXAlignment = Enum.TextXAlignment.Left,
+                        ClipsDescendants = true, Parent = frame,
+                    })
+                    tb.FocusLost:Connect(function(enter)
+                        flag(o.Flag, tb.Text)
+                        if o.Callback then task.spawn(o.Callback, tb.Text, enter) end
+                    end)
+                    flag(o.Flag, tb.Text)
+                    return { Set = function(_, v) tb.Text = v; flag(o.Flag, v) end, Get = function() return tb.Text end }
+                end
+
+                function G:AddColorPicker(o)
+                    local h, s, v = (o.Default or Color3.new(1, 1, 1)):ToHSV()
+                    local alpha = o.Alpha or 1
+                    local r = row(16)
+                    Label({ Text = o.Name, TextColor3 = Theme.TextDisabled, Size = UDim2.new(1, -30, 1, 0), Parent = r })
+                    local prev = New("TextButton", {
+                        Size = UDim2.fromOffset(16, 16), Position = UDim2.new(1, -16, 0, 0),
+                        BackgroundColor3 = Color3.fromHSV(h, s, v), AutoButtonColor = false, Text = "", Parent = r,
+                    }, { Corner(8) })
+
+                    local pop = New("Frame", {
+                        Visible = false, ZIndex = 60, Size = UDim2.fromOffset(180, 214),
+                        BackgroundColor3 = Theme.FrameInactive, Parent = gui,
+                    }, { Corner(4), Stroke() })
+                    local sv = New("ImageButton", {
+                        ZIndex = 61, Size = UDim2.fromOffset(164, 164), Position = UDim2.fromOffset(8, 8),
+                        BackgroundColor3 = Color3.fromHSV(h, 1, 1), AutoButtonColor = false, Image = "", Parent = pop,
+                    }, { Corner(4) })
+                    New("Frame", { ZIndex = 62, Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(1, 1, 1), Parent = sv }, {
+                        Corner(4), New("UIGradient", { Transparency = NumberSequence.new(0, 1) }) })
+                    New("Frame", { ZIndex = 63, Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), Parent = sv }, {
+                        Corner(4), New("UIGradient", { Rotation = 90, Transparency = NumberSequence.new(1, 0) }) })
+                    local svKnob = New("Frame", { ZIndex = 64, Size = UDim2.fromOffset(8, 8), AnchorPoint = Vector2.new(.5, .5),
+                        BackgroundTransparency = 1, Parent = sv }, { Corner(4), Stroke(Color3.new(1, 1, 1), 0) })
+
+                    local hue = New("ImageButton", {
+                        ZIndex = 61, Size = UDim2.fromOffset(164, 8), Position = UDim2.fromOffset(8, 178),
+                        BackgroundColor3 = Color3.new(1, 1, 1), AutoButtonColor = false, Image = "", Parent = pop,
+                    }, { Corner(4), New("UIGradient", { Color = ColorSequence.new({
+                        ColorSequenceKeypoint.new(0, Color3.fromHSV(0, 1, 1)), ColorSequenceKeypoint.new(1 / 6, Color3.fromHSV(1 / 6, 1, 1)),
+                        ColorSequenceKeypoint.new(2 / 6, Color3.fromHSV(2 / 6, 1, 1)), ColorSequenceKeypoint.new(3 / 6, Color3.fromHSV(3 / 6, 1, 1)),
+                        ColorSequenceKeypoint.new(4 / 6, Color3.fromHSV(4 / 6, 1, 1)), ColorSequenceKeypoint.new(5 / 6, Color3.fromHSV(5 / 6, 1, 1)),
+                        ColorSequenceKeypoint.new(1, Color3.fromHSV(1, 1, 1)) }) }) })
+                    local hueKnob = New("Frame", { ZIndex = 62, Size = UDim2.fromOffset(12, 12), AnchorPoint = Vector2.new(.5, .5),
+                        Position = UDim2.new(h, 0, .5, 0), BackgroundColor3 = Color3.fromHSV(h, 1, 1), Parent = hue }, { Corner(6) })
+
+                    local abar = New("ImageButton", {
+                        ZIndex = 61, Size = UDim2.fromOffset(164, 8), Position = UDim2.fromOffset(8, 196),
+                        BackgroundColor3 = Color3.fromHSV(h, s, v), AutoButtonColor = false, Image = "", Parent = pop,
+                    }, { Corner(3), New("UIGradient", { Transparency = NumberSequence.new(1, 0) }) })
+                    local aKnob = New("Frame", { ZIndex = 62, Size = UDim2.fromOffset(12, 12), AnchorPoint = Vector2.new(.5, .5),
+                        Position = UDim2.new(alpha, 0, .5, 0), BackgroundColor3 = Color3.fromHSV(h, s, v), Parent = abar }, { Corner(6) })
+
+                    local obj = {}
+                    local function refresh()
+                        local c = Color3.fromHSV(h, s, v)
+                        prev.BackgroundColor3 = c
+                        sv.BackgroundColor3 = Color3.fromHSV(h, 1, 1)
+                        svKnob.Position = UDim2.fromScale(s, 1 - v)
+                        hueKnob.Position = UDim2.new(h, 0, .5, 0); hueKnob.BackgroundColor3 = Color3.fromHSV(h, 1, 1)
+                        abar.BackgroundColor3 = c; aKnob.Position = UDim2.new(alpha, 0, .5, 0); aKnob.BackgroundColor3 = c
+                        flag(o.Flag, c)
+                        if o.Callback then task.spawn(o.Callback, c, alpha) end
+                    end
+                    function obj:Set(c, a) h, s, v = c:ToHSV(); alpha = a or alpha; refresh() end
+                    function obj:Get() return Color3.fromHSV(h, s, v), alpha end
+
+                    local mode
+                    local function drag(pos)
+                        if mode == "sv" then
+                            s = math.clamp((pos.X - sv.AbsolutePosition.X) / sv.AbsoluteSize.X, 0, 1)
+                            v = 1 - math.clamp((pos.Y - sv.AbsolutePosition.Y) / sv.AbsoluteSize.Y, 0, 1)
+                        elseif mode == "h" then
+                            h = math.clamp((pos.X - hue.AbsolutePosition.X) / hue.AbsoluteSize.X, 0, 0.999)
+                        elseif mode == "a" then
+                            alpha = math.clamp((pos.X - abar.AbsolutePosition.X) / abar.AbsoluteSize.X, 0, 1)
+                        end
+                        refresh()
+                    end
+                    for el, m in pairs({ [sv] = "sv", [hue] = "h", [abar] = "a" }) do
+                        el.InputBegan:Connect(function(i) if isPtr(i) then mode = m; drag(i.Position) end end)
+                    end
+                    UserInputService.InputChanged:Connect(function(i) if mode and isMove(i) then drag(i.Position) end end)
+                    UserInputService.InputEnded:Connect(function(i) if isPtr(i) then mode = nil end end)
+                    prev.MouseButton1Click:Connect(function()
+                        pop.Visible = not pop.Visible
+                        local ap = prev.AbsolutePosition
+                        pop.Position = UDim2.fromOffset(ap.X + 24, ap.Y)
+                    end)
+                    UserInputService.InputBegan:Connect(function(i)
+                        if pop.Visible and i.UserInputType == Enum.UserInputType.MouseButton1 then
+                            local m, p, sz = i.Position, pop.AbsolutePosition, pop.AbsoluteSize
+                            local b = prev.AbsolutePosition
+                            local inPop = m.X >= p.X and m.X <= p.X + sz.X and m.Y >= p.Y and m.Y <= p.Y + sz.Y
+                            local inPrev = m.X >= b.X and m.X <= b.X + 16 and m.Y >= b.Y and m.Y <= b.Y + 16
+                            if not inPop and not inPrev then pop.Visible = false end
+                        end
+                    end)
+                    refresh()
+                    return obj
+                end
+
+                function G:AddButton(o)
+                    o = type(o) == "string" and { Name = o } or o
+                    local r = row(25)
+                    local b = New("TextButton", {
+                        Size = UDim2.fromScale(1, 1), BackgroundColor3 = Theme.Button, AutoButtonColor = false,
+                        Text = o.Name, Font = Theme.Font, TextSize = Theme.TextSize, TextColor3 = Theme.TextDisabled, Parent = r,
+                    }, { Corner(4), Stroke() })
+                    b.MouseEnter:Connect(function() Tween(b, .15, { BackgroundColor3 = Theme.ButtonHovered }); b.TextColor3 = Theme.Text end)
+                    b.MouseLeave:Connect(function() Tween(b, .15, { BackgroundColor3 = Theme.Button }); b.TextColor3 = Theme.TextDisabled end)
+                    b.MouseButton1Down:Connect(function() Tween(b, .1, { BackgroundColor3 = Theme.ButtonActive }) end)
+                    b.MouseButton1Up:Connect(function() Tween(b, .1, { BackgroundColor3 = Theme.ButtonHovered }) end)
+                    b.MouseButton1Click:Connect(function() if o.Callback then task.spawn(o.Callback) end end)
+                    return b
+                end
+
+                function G:AddSeparator()
+                    local r = row(1)
+                    r.BackgroundColor3 = Theme.Border; r.BackgroundTransparency = 0.94; r.BorderSizePixel = 0
+                end
+
+                function G:AddLabel(text, color)
+                    local r = row(14)
+                    return Label({ Text = text, TextColor3 = color or Theme.TextDisabled, Size = UDim2.fromScale(1, 1), Parent = r })
+                end
+
+                return G
+            end
+
+            table.insert(Tab.Subtabs, Sub)
+            layoutSubs()
+            if Window.CurrentTab == Tab and not Tab.Current then Sub:Select() end
+            return Sub
+        end
+
+        function Tab:AddGroup(...)
+            Tab._default = Tab._default or Tab:AddSubtab("General")
+            return Tab._default:AddGroup(...)
+        end
+
+        table.insert(Window.Tabs, Tab)
+        if not Window.CurrentTab then Tab:Select() end
+        return Tab
+    end
+
+    function Window:Destroy()
+        blur:Destroy()
+        gui:Destroy()
+    end
+
+    return Window
 end
 
--- ============================ HITBOX REAL ============================
+--============================================================
+-- LOGICA
+--============================================================
 local hbParts = {}
 local scaled = {}
 
@@ -642,6 +798,23 @@ end
 
 local function scalePartOf(char)
     return char:FindFirstChild("HumanoidRootPart") or bodyOf(char)
+end
+
+local function teamAllowed(plr)
+    if plr == LP then return false end
+    local name = plr.Team and plr.Team.Name
+    if not name then return true end
+    local v = HB.teams[name]
+    if v == nil then return true end
+    return v
+end
+
+local function initTeams()
+    for _, t in ipairs(Teams:GetTeams()) do
+        if HB.teams[t.Name] == nil then
+            HB.teams[t.Name] = (LP.Team == nil or t ~= LP.Team)
+        end
+    end
 end
 
 local function destroyHitbox(plr)
@@ -680,7 +853,7 @@ local function makeBox(plr)
     part.Massless = true
     part.CastShadow = false
     part.Material = Enum.Material.ForceField
-    part.Color = hueColor(HB.hue)
+    part.Color = HB.color
     part.Shape = Enum.PartType[HB.shape]
     part.Size = Vector3.new(HB.size, HB.size, HB.size)
     part.Transparency = HB.transparency
@@ -688,7 +861,7 @@ local function makeBox(plr)
     local weld = Instance.new("Weld")
     weld.Part0 = anchor
     weld.Part1 = part
-    weld.C0 = CFrame.new(0, 0, 0)
+    weld.C0 = CFrame.new(0, HB.offsetY, 0)
     weld.Parent = part
 
     part.Parent = c
@@ -697,9 +870,9 @@ end
 
 local function applyToPlayer(plr)
     local c = plr.Character
-    if not c then
+    local part = c and scalePartOf(c)
+    if not part then
         destroyHitbox(plr)
-        restore(plr)
         return
     end
 
@@ -710,40 +883,31 @@ local function applyToPlayer(plr)
         return
     end
 
-    local want = scalePartOf(c)
-    if not want then
-        destroyHitbox(plr)
-        restore(plr)
-        return
-    end
-
+    if not scaled[plr] then scaled[plr] = { part = part, size = part.Size } end
     local rec = scaled[plr]
-    if rec and rec.part ~= want then
+    if rec.part ~= part then
         restore(plr)
-        rec = nil
-    end
-    if not rec then
-        rec = {part = want, size = want.Size}
-        scaled[plr] = rec
+        scaled[plr] = { part = part, size = part.Size }
+        rec = scaled[plr]
     end
 
-    rec.part.CanQuery = true
+    part.CanQuery = true
     local s = HB.size
     local target = Vector3.new(s, s * 1.25, s)
-    if rec.part.Size ~= target then
-        rec.part.Size = target
-    end
+    if part.Size ~= target then part.Size = target end
 
     if HB.show then
         local box = hbParts[plr]
         if not box or not box.Parent or box.Parent ~= c then
             makeBox(plr)
         else
-            local wantSize = Vector3.new(s, s, s)
-            if box.Size ~= wantSize then box.Size = wantSize end
-            box.Color = hueColor(HB.hue)
+            local want = Vector3.new(s, s, s)
+            if box.Size ~= want then box.Size = want end
+            box.Color = HB.color
             box.Shape = Enum.PartType[HB.shape]
             box.Transparency = HB.transparency
+            local weld = box:FindFirstChildOfClass("Weld")
+            if weld then weld.C0 = CFrame.new(0, HB.offsetY, 0) end
         end
     else
         destroyHitbox(plr)
@@ -756,36 +920,37 @@ local function refreshHitboxes()
         return
     end
     for _, plr in ipairs(Players:GetPlayers()) do
-        if plr.Character and teamAllowed(plr) then
+        if plr.Character and scalePartOf(plr.Character) and teamAllowed(plr) then
             applyToPlayer(plr)
         else
-            restore(plr)
             destroyHitbox(plr)
+            restore(plr)
         end
     end
 end
 
 task.spawn(function()
     while true do
-        task.wait(0.35)
+        task.wait(0.4)
         if HB.enabled then refreshHitboxes() end
     end
 end)
 
 local function watchPlayer(plr)
     plr.CharacterAdded:Connect(function()
-        restore(plr)
-        destroyHitbox(plr)
         task.wait(0.7)
         if HB.enabled then refreshHitboxes() end
     end)
 end
 
-for _, plr in ipairs(Players:GetPlayers()) do watchPlayer(plr) end
+for _, plr in ipairs(Players:GetPlayers()) do
+    if plr ~= LP then watchPlayer(plr) end
+end
 Players.PlayerAdded:Connect(watchPlayer)
 Players.PlayerRemoving:Connect(function(plr)
-    restore(plr)
     destroyHitbox(plr)
+    restore(plr)
+    espObjs[plr] = nil
 end)
 
 -- ============================ ESP ============================
@@ -794,8 +959,8 @@ local espObjs = {}
 local function removeESP(plr)
     local o = espObjs[plr]
     if not o then return end
+    pcall(function() o.hl:Destroy() end)
     pcall(function() o.bg:Destroy() end)
-    pcall(function() o.highlight:Destroy() end)
     espObjs[plr] = nil
 end
 
@@ -803,550 +968,313 @@ local function clearESP()
     for plr in pairs(espObjs) do removeESP(plr) end
 end
 
-local function colFor(o, hueKey)
-    if ESP.teamColor then
-        local tc = o.plr.Team and o.plr.Team.TeamColor.Color
-        if tc then return tc end
-    end
-    return hueColor(ESP[hueKey])
-end
-
-local function styleESP(o, dist)
-    local fadeA = 1
-    if ESP.fade then
-        fadeA = math.clamp(1 - (dist / math.max(ESP.maxDist, 1)), 0.12, 1)
-    end
-
-    local base = colFor(o, "hue")
-
-    o.highlight.FillColor = base
-    o.highlight.OutlineColor = base
-    o.highlight.FillTransparency = math.clamp((1 - ESP.hlFill) + (1 - fadeA), 0, 1)
-    o.highlight.OutlineTransparency = ESP.hlOutline and math.clamp(1 - fadeA, 0, 1) or 1
-
-    o.dot.BackgroundColor3 = colFor(o, "dotHue")
-    o.dot.BackgroundTransparency = 1 - fadeA
-    o.dot.Visible = ESP.showDot
-
-    o.team.TextColor3 = colFor(o, "nameHue")
-    o.team.TextSize = math.max(ESP.textSize - 4, 8)
-    o.team.TextTransparency = 1 - fadeA
-    o.team.Visible = ESP.showTeam
-
-    o.name.TextColor3 = colFor(o, "nameHue")
-    o.name.TextSize = ESP.textSize
-    o.name.TextTransparency = 1 - fadeA
-    o.name.TextStrokeTransparency = math.clamp((1 - fadeA) + ESP.textStroke, 0, 1)
-    o.name.Visible = ESP.showName
-
-    o.dist.TextColor3 = colFor(o, "distHue")
-    o.dist.TextSize = math.max(ESP.textSize - 3, 9)
-    o.dist.TextTransparency = 1 - fadeA
-    o.dist.TextStrokeTransparency = math.clamp((1 - fadeA) + ESP.textStroke, 0, 1)
-    o.dist.Visible = ESP.showDist
-
-    o.hpBg.Visible = ESP.showHealth
-    o.hpFg.Visible = ESP.showHealth
-    o.hpBg.BackgroundTransparency = math.clamp(0.35 + (1 - fadeA), 0, 1)
-    o.hpFg.BackgroundColor3 = colFor(o, "healthHue")
-    o.hpFg.BackgroundTransparency = 1 - fadeA
-    o.hpBg.Size = UDim2.new(0, ESP.healthWidth, 1, 0)
-
-    o.hpText.TextColor3 = colFor(o, "healthHue")
-    o.hpText.TextSize = math.max(ESP.textSize - 4, 8)
-    o.hpText.TextTransparency = 1 - fadeA
-    o.hpText.TextStrokeTransparency = math.clamp((1 - fadeA) + ESP.textStroke, 0, 1)
-    o.hpText.Visible = ESP.showHealthText
-
-    o.box.Visible = ESP.showBox
-    o.box.BackgroundColor3 = base
-    o.box.BackgroundTransparency = ESP.boxFill and math.clamp(ESP.boxFillTransparency + (1 - fadeA), 0, 1) or 1
-    o.box.Size = UDim2.new(1, 0, 1, 0)
-
-    o.stroke.Color = base
-    o.stroke.Thickness = ESP.boxThickness
-    o.stroke.Transparency = 1 - fadeA
-    o.stroke.Enabled = ESP.showBox and ESP.boxStyle == "Completo"
-
-    for _, f in ipairs(o.corners) do
-        f.BackgroundColor3 = base
-        f.BackgroundTransparency = 1 - fadeA
-        f.Visible = ESP.showBox and ESP.boxStyle == "Esquinas"
-    end
-
-    o.bg.Size = UDim2.new(0, ESP.boxW, 0, 62)
-end
-
 local function newESP(plr)
-    if plr == LP or espObjs[plr] then return end
     local c = plr.Character
-    if not c then return end
-    local head = c:FindFirstChild("Head")
-    if not head then return end
+    local head = c and c:FindFirstChild("Head")
+    if not c or not head or espObjs[plr] then return end
 
-    local o = {plr = plr}
+    local o = { plr = plr }
 
-    o.highlight = Instance.new("Highlight")
-    o.highlight.Name = "HB_HL"
-    o.highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
-    o.highlight.Adornee = c
-    o.highlight.Parent = c
+    local hl = Instance.new("Highlight")
+    hl.Name = "HB_HL"
+    hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+    hl.Adornee = c
+    hl.Parent = c
+    o.hl = hl
 
     local bg = Instance.new("BillboardGui")
     bg.Name = "HB_ESP"
     bg.AlwaysOnTop = true
     bg.LightInfluence = 0
-    bg.MaxDistance = ESP.maxDist
-    bg.Size = UDim2.new(0, ESP.boxW, 0, 62)
-    bg.StudsOffset = Vector3.new(0, 2.6, 0)
+    bg.ClipsDescendants = false
+    bg.Size = UDim2.fromOffset(ESP.boxW, math.floor(ESP.boxW * 1.4))
     bg.Adornee = head
     bg.Parent = head
     o.bg = bg
 
     local box = Instance.new("Frame")
-    box.Size = UDim2.new(1, 0, 1, 0)
-    box.BackgroundColor3 = Color3.new(1, 1, 1)
+    box.Size = UDim2.fromScale(1, 1)
+    box.BackgroundColor3 = ESP.color
     box.BackgroundTransparency = 1
     box.BorderSizePixel = 0
-    box.ZIndex = 1
     box.Parent = bg
     o.box = box
 
     local st = Instance.new("UIStroke")
     st.Thickness = 1
+    st.Color = ESP.color
     st.Parent = box
     o.stroke = st
 
     o.corners = {}
-    local cornerDefs = {
-        {UDim2.new(0, 0, 0, 0), UDim2.new(0, 12, 0, 2)},
-        {UDim2.new(0, 0, 0, 0), UDim2.new(0, 2, 0, 12)},
-        {UDim2.new(1, -12, 0, 0), UDim2.new(0, 12, 0, 2)},
-        {UDim2.new(1, -2, 0, 0), UDim2.new(0, 2, 0, 12)},
-        {UDim2.new(0, 0, 1, -2), UDim2.new(0, 12, 0, 2)},
-        {UDim2.new(0, 0, 1, -12), UDim2.new(0, 2, 0, 12)},
-        {UDim2.new(1, -12, 1, -2), UDim2.new(0, 12, 0, 2)},
-        {UDim2.new(1, -2, 1, -12), UDim2.new(0, 2, 0, 12)},
+    local defs = {
+        { UDim2.new(0, 0, 0, 0), UDim2.new(0, 12, 0, 2) },
+        { UDim2.new(0, 0, 0, 0), UDim2.new(0, 2, 0, 12) },
+        { UDim2.new(1, -12, 0, 0), UDim2.new(0, 12, 0, 2) },
+        { UDim2.new(1, -2, 0, 0), UDim2.new(0, 2, 0, 12) },
+        { UDim2.new(0, 0, 1, -2), UDim2.new(0, 12, 0, 2) },
+        { UDim2.new(0, 0, 1, -12), UDim2.new(0, 2, 0, 12) },
+        { UDim2.new(1, -12, 1, -2), UDim2.new(0, 12, 0, 2) },
+        { UDim2.new(1, -2, 1, -12), UDim2.new(0, 2, 0, 12) },
     }
-    for i, d in ipairs(cornerDefs) do
+    for _, d in ipairs(defs) do
         local f = Instance.new("Frame")
-        f.Position = d[1]
         f.Size = d[2]
-        f.BackgroundColor3 = Color3.new(1, 1, 1)
+        f.Position = d[1]
+        f.BackgroundColor3 = ESP.color
         f.BorderSizePixel = 0
-        f.ZIndex = 2
         f.Visible = false
         f.Parent = box
-        o.corners[i] = f
+        table.insert(o.corners, f)
     end
 
-    local dot = Instance.new("Frame")
-    dot.Size = UDim2.new(0, 7, 0, 7)
-    dot.Position = UDim2.new(0.5, -3, 0, -10)
-    dot.BackgroundColor3 = Color3.new(1, 1, 1)
-    dot.BorderSizePixel = 0
-    dot.ZIndex = 3
-    dot.Visible = false
-    dot.Parent = bg
-    Instance.new("UICorner", dot).CornerRadius = UDim.new(1, 0)
-    o.dot = dot
-
-    local teamLbl = Instance.new("TextLabel")
-    teamLbl.BackgroundTransparency = 1
-    teamLbl.Size = UDim2.new(1, 0, 0, 11)
-    teamLbl.Position = UDim2.new(0, 0, 0, 0)
-    teamLbl.Font = Enum.Font.GothamMedium
-    teamLbl.TextSize = 10
-    teamLbl.TextStrokeTransparency = 0.5
-    teamLbl.Text = plr.Team and plr.Team.Name or ""
-    teamLbl.ZIndex = 3
-    teamLbl.Visible = false
-    teamLbl.Parent = bg
-    o.team = teamLbl
-
-    local nameLbl = Instance.new("TextLabel")
-    nameLbl.BackgroundTransparency = 1
-    nameLbl.Size = UDim2.new(1, 0, 0, 17)
-    nameLbl.Position = UDim2.new(0, 0, 0, 12)
-    nameLbl.Font = Enum.Font.GothamBold
-    nameLbl.TextSize = 14
-    nameLbl.TextStrokeTransparency = 0.4
-    nameLbl.Text = plr.Name
-    nameLbl.ZIndex = 3
-    nameLbl.Parent = bg
-    o.name = nameLbl
-
-    local distLbl = Instance.new("TextLabel")
-    distLbl.BackgroundTransparency = 1
-    distLbl.Size = UDim2.new(1, 0, 0, 14)
-    distLbl.Position = UDim2.new(0, 0, 0, 30)
-    distLbl.Font = Enum.Font.GothamMedium
-    distLbl.TextSize = 11
-    distLbl.TextStrokeTransparency = 0.4
-    distLbl.Text = ""
-    distLbl.ZIndex = 3
-    distLbl.Parent = bg
-    o.dist = distLbl
-
-    local hpText = Instance.new("TextLabel")
-    hpText.BackgroundTransparency = 1
-    hpText.Size = UDim2.new(1, 0, 0, 12)
-    hpText.Position = UDim2.new(0, 0, 0, 45)
-    hpText.Font = Enum.Font.GothamMedium
-    hpText.TextSize = 10
-    hpText.TextStrokeTransparency = 0.4
-    hpText.Text = ""
-    hpText.ZIndex = 3
-    hpText.Visible = false
-    hpText.Parent = bg
-    o.hpText = hpText
-
     local hpBg = Instance.new("Frame")
-    hpBg.Size = UDim2.new(0, 3, 1, 0)
-    hpBg.Position = UDim2.new(0, -8, 0, 0)
-    hpBg.BackgroundColor3 = Color3.fromRGB(15, 15, 15)
+    hpBg.Size = UDim2.new(0, 4, 1, 0)
+    hpBg.Position = UDim2.new(0, -7, 0, 0)
+    hpBg.BackgroundColor3 = Color3.new(0, 0, 0)
+    hpBg.BackgroundTransparency = 0.4
     hpBg.BorderSizePixel = 0
-    hpBg.ZIndex = 3
     hpBg.Parent = bg
     o.hpBg = hpBg
 
     local hpFg = Instance.new("Frame")
-    hpFg.Size = UDim2.new(1, 0, 1, 0)
-    hpFg.BackgroundColor3 = Color3.fromRGB(60, 255, 90)
+    hpFg.Size = UDim2.fromScale(1, 1)
+    hpFg.BackgroundColor3 = ESP.hpColor
     hpFg.BorderSizePixel = 0
-    hpFg.ZIndex = 4
     hpFg.Parent = hpBg
     o.hpFg = hpFg
 
+    local name = Instance.new("TextLabel")
+    name.BackgroundTransparency = 1
+    name.AnchorPoint = Vector2.new(0.5, 1)
+    name.Position = UDim2.new(0.5, 0, 0, -4)
+    name.Size = UDim2.new(1, 40, 0, 14)
+    name.Font = Enum.Font.GothamBold
+    name.TextSize = ESP.textSize
+    name.TextColor3 = ESP.nameColor
+    name.TextStrokeTransparency = 0.4
+    name.Text = plr.Name
+    name.Parent = bg
+    o.name = name
+
+    local dist = Instance.new("TextLabel")
+    dist.BackgroundTransparency = 1
+    dist.AnchorPoint = Vector2.new(0.5, 0)
+    dist.Position = UDim2.new(0.5, 0, 1, 3)
+    dist.Size = UDim2.new(1, 40, 0, 14)
+    dist.Font = Enum.Font.Gotham
+    dist.TextSize = math.max(ESP.textSize - 3, 9)
+    dist.TextColor3 = ESP.nameColor
+    dist.TextStrokeTransparency = 0.4
+    dist.Text = ""
+    dist.Parent = bg
+    o.dist = dist
+
     espObjs[plr] = o
-    styleESP(o, 0)
+    return o
 end
 
 task.spawn(function()
     while true do
         task.wait(0.2)
         if ESP.enabled then
-            for plr, o in pairs(espObjs) do
-                local c = plr.Character
-                local head = c and c:FindFirstChild("Head")
-                local root = c and c:FindFirstChild("HumanoidRootPart")
-                local h = c and c:FindFirstChildOfClass("Humanoid")
+            local cam = workspace.CurrentCamera
+            for _, plr in ipairs(Players:GetPlayers()) do
+                if teamAllowed(plr) then
+                    local c = plr.Character
+                    local head = c and c:FindFirstChild("Head")
+                    local h = c and c:FindFirstChildOfClass("Humanoid")
+                    if head and h and h.Health > 0 and cam then
+                        local o = espObjs[plr] or newESP(plr)
+                        if o then
+                            if o.hl.Parent ~= c then o.hl.Parent = c end
+                            if o.bg.Parent ~= head then o.bg.Parent = head end
+                            o.hl.Adornee = c
+                            o.bg.Adornee = head
 
-                if c and head and root and h and h.Health > 0 and teamAllowed(plr) then
-                    if o.bg.Parent ~= head then o.bg.Parent = head end
-                    if o.highlight.Parent ~= c then o.highlight.Parent = c end
-                    o.bg.Adornee = head
-                    o.highlight.Adornee = c
-                    o.bg.MaxDistance = ESP.maxDist
+                            local dist = (head.Position - cam.CFrame.Position).Magnitude
+                            local ratio = math.clamp(h.Health / math.max(h.MaxHealth, 1), 0, 1)
 
-                    local dist = (root.Position - workspace.CurrentCamera.CFrame.Position).Magnitude
-                    local visible = dist <= ESP.maxDist
-                    o.bg.Enabled = visible
-                    o.highlight.Enabled = visible and ESP.highlight
+                            o.box.BackgroundColor3 = ESP.color
+                            o.box.BackgroundTransparency = ESP.fill and ESP.fillTransparency or 1
+                            o.stroke.Color = ESP.color
+                            o.stroke.Thickness = ESP.thickness
+                            o.stroke.Enabled = ESP.style == "Completo"
+                            for _, f in ipairs(o.corners) do
+                                f.BackgroundColor3 = ESP.color
+                                f.Visible = ESP.style == "Esquinas"
+                            end
 
-                    if visible then
-                        local unit = ESP.distUnit == "m" and "m" or " studs"
-                        o.dist.Text = math.floor(dist) .. unit
-                        o.team.Text = plr.Team and plr.Team.Name or ""
-                        local ratio = math.clamp(h.Health / h.MaxHealth, 0, 1)
-                        o.hpFg.Size = UDim2.new(1, 0, ratio, 0)
-                        o.hpFg.Position = UDim2.new(0, 0, 1 - ratio, 0)
-                        o.hpText.Text = math.ceil(h.Health) .. " hp"
-                        styleESP(o, dist)
+                            o.name.Text = plr.Name
+                            o.name.TextColor3 = ESP.nameColor
+                            o.name.TextSize = ESP.textSize
+                            o.name.Visible = ESP.showName
+
+                            o.dist.Text = math.floor(dist) .. "m"
+                            o.dist.TextColor3 = ESP.nameColor
+                            o.dist.TextSize = math.max(ESP.textSize - 3, 9)
+                            o.dist.Visible = ESP.showDist
+
+                            o.hpBg.Visible = ESP.showHealth
+                            o.hpFg.Visible = ESP.showHealth
+                            o.hpFg.BackgroundColor3 = ESP.hpColor
+                            o.hpFg.Size = UDim2.new(1, 0, ratio, 0)
+                            o.hpFg.Position = UDim2.new(0, 0, 1 - ratio, 0)
+
+                            o.bg.Size = UDim2.fromOffset(ESP.boxW, math.floor(ESP.boxW * 1.4))
+                            o.bg.Enabled = dist <= ESP.maxDist
+                            o.bg.AlwaysOnTop = ESP.walls
+
+                            o.hl.Enabled = o.bg.Enabled
+                            o.hl.FillColor = ESP.color
+                            o.hl.FillTransparency = 1 - ESP.hlAlpha
+                            o.hl.OutlineColor = ESP.color
+                            o.hl.DepthMode = ESP.walls and Enum.HighlightDepthMode.AlwaysOnTop
+                                or Enum.HighlightDepthMode.Occluded
+                        end
+                    else
+                        removeESP(plr)
                     end
-                else
-                    o.bg.Enabled = false
-                    o.highlight.Enabled = false
+                elseif espObjs[plr] then
+                    removeESP(plr)
                 end
             end
         end
     end
 end)
 
-Players.PlayerAdded:Connect(function(plr)
-    plr.CharacterAdded:Connect(function()
-        task.wait(0.6)
-        if ESP.enabled then
-            removeESP(plr)
-            newESP(plr)
-        end
-    end)
-end)
-Players.PlayerRemoving:Connect(removeESP)
+--============================================================
+-- WINDOW
+--============================================================
+local Window = Library:CreateWindow({
+    Title = "PRISON LIFE",
+    User  = LP.Name,
+    Till  = "xionyx_12",
+})
 
--- ============================ PAGINAS ============================
-local pageHB = makePage()
-local pageESP = makePage()
-local pageInfo = makePage()
-pageHB.Visible = true
+Window:AddCategory("COMBATE")
+local TabHB  = Window:AddTab("HITBOX", Icons.crosshairs)
+Window:AddCategory("VISUAL")
+local TabESP = Window:AddTab("ESP", Icons.user)
+Window:AddCategory("EXTRA")
+local TabInfo = Window:AddTab("INFO", Icons.code)
 
-local tabHB = makeTab("HITBOX", 1)
-local tabESP = makeTab("ESP", 2)
-local tabInfo = makeTab("INFO", 3)
+--========================= HITBOX =========================
+local SubHB = TabHB:AddSubtab("General")
 
-local function selectTab(which)
-    pageHB.Visible = which == "hb"
-    pageESP.Visible = which == "esp"
-    pageInfo.Visible = which == "info"
-
-    tabHB.BackgroundColor3 = which == "hb" and ACCENT or Color3.fromRGB(30, 33, 39)
-    tabHB.TextColor3 = which == "hb" and Color3.fromRGB(30, 18, 18) or Color3.fromRGB(160, 166, 178)
-
-    tabESP.BackgroundColor3 = which == "esp" and Color3.fromRGB(0, 200, 130) or Color3.fromRGB(30, 33, 39)
-    tabESP.TextColor3 = which == "esp" and Color3.fromRGB(12, 26, 18) or Color3.fromRGB(160, 166, 178)
-
-    tabInfo.BackgroundColor3 = which == "info" and Color3.fromRGB(90, 140, 255) or Color3.fromRGB(30, 33, 39)
-    tabInfo.TextColor3 = which == "info" and Color3.fromRGB(12, 18, 30) or Color3.fromRGB(160, 166, 178)
-end
-
-tabHB.MouseButton1Click:Connect(function() selectTab("hb") end)
-tabESP.MouseButton1Click:Connect(function() selectTab("esp") end)
-tabInfo.MouseButton1Click:Connect(function() selectTab("info") end)
-
--- ============================ CONTENIDO HITBOX ============================
-toggle(pageHB, "Hitbox expander", 1, false, function(v)
+local gHB = SubHB:AddGroup("Hitbox", Icons.dagger, "Left", 268)
+gHB:AddCheckbox({ Name = "Activar hitbox", Default = false, Callback = function(v)
     HB.enabled = v
     if v then refreshHitboxes() else clearAllHitboxes() end
-end)
+end })
+gHB:AddSlider({ Name = "Tamaño", Min = 1, Max = 20, Default = 6, Callback = function(v) HB.size = v end })
+gHB:AddDropdown({ Name = "Forma", Items = { "Block", "Ball", "Cylinder" }, Callback = function(v) HB.shape = v end })
+gHB:AddSlider({ Name = "Transparencia", Min = 0, Max = 1, Default = 0.6, Decimals = 2, Callback = function(v) HB.transparency = v end })
+gHB:AddSlider({ Name = "Altura", Min = -3, Max = 3, Default = 0, Callback = function(v) HB.offsetY = v end })
+gHB:AddColorPicker({ Name = "Color de caja", Default = HB.color, Callback = function(c) HB.color = c end })
+gHB:AddCheckbox({ Name = "Visualizar", Default = true, Callback = function(v) HB.show = v end })
 
-local teamContent = group(pageHB, "hb", "Equipos", 2)
-local refreshBtn = Instance.new("TextButton")
-refreshBtn.Size = UDim2.new(1, 0, 0, 30)
-refreshBtn.BackgroundColor3 = Color3.fromRGB(46, 50, 58)
-refreshBtn.BorderSizePixel = 0
-refreshBtn.Font = Enum.Font.GothamMedium
-refreshBtn.TextSize = 11
-refreshBtn.TextColor3 = Color3.fromRGB(225, 227, 232)
-refreshBtn.Text = "recargar equipos"
-refreshBtn.Parent = teamContent
-Instance.new("UICorner", refreshBtn).CornerRadius = UDim.new(0, 8)
+local gPre = SubHB:AddGroup("Presets", Icons.crown, "Right", 168)
+local function applyPreset(size, trans, show)
+    HB.size, HB.transparency, HB.show = size, trans, show
+    refreshHitboxes()
+end
+gPre:AddButton({ Name = "Discreta (3)", Callback = function() applyPreset(3, 0.9, false) end })
+gPre:AddButton({ Name = "Normal (6)", Callback = function() applyPreset(6, 0.6, true) end })
+gPre:AddButton({ Name = "Gigante (14)", Callback = function() applyPreset(14, 0.45, true) end })
+gPre:AddSeparator()
+gPre:AddButton({ Name = "Reset", Callback = function()
+    applyPreset(6, 0.6, true)
+    HB.color = Color3.fromRGB(255, 60, 60)
+end })
 
-local teamBox = Instance.new("Frame")
-teamBox.Size = UDim2.new(1, 0, 0, 0)
-teamBox.BackgroundTransparency = 1
-teamBox.Parent = teamContent
-local teamLayout = Instance.new("UIListLayout")
-teamLayout.Padding = UDim.new(0, 6)
-teamLayout.Parent = teamBox
+local gTeam = SubHB:AddGroup("Equipos", Icons.user, "Right", 258)
 
 local function rebuildTeams()
-    for _, ch in ipairs(teamBox:GetChildren()) do
-        if ch:IsA("GuiObject") then ch:Destroy() end
+    for _, ch in ipairs(gTeam.List:GetChildren()) do
+        if ch:IsA("Frame") then ch:Destroy() end
     end
-    local list = teamNames()
+    initTeams()
+    local list = Teams:GetTeams()
     if #list == 0 then
-        note(teamBox, "cargando equipos...", 1)
-        teamBox.Size = UDim2.new(1, 0, 0, 16)
+        gTeam:AddLabel("Sin equipos detectados", Color3.fromRGB(255, 130, 130))
         return
     end
-    for i, name in ipairs(list) do
-        if HB.teams[name] == nil then
-            HB.teams[name] = (LP.Team == nil or name ~= LP.Team.Name)
-        end
-        toggle(teamBox, name, i, HB.teams[name], function(v)
-            HB.teams[name] = v
-            if HB.enabled then refreshHitboxes() end
-        end)
+    for _, t in ipairs(list) do
+        gTeam:AddCheckbox({
+            Name = t.Name,
+            Default = HB.teams[t.Name] ~= false,
+            Callback = function(v)
+                HB.teams[t.Name] = v
+                refreshHitboxes()
+            end,
+        })
     end
-    teamBox.Size = UDim2.new(1, 0, 0, #list * 46 - 6)
 end
 
-refreshBtn.MouseButton1Click:Connect(function()
-    initTeams()
-    rebuildTeams()
-    if HB.enabled then refreshHitboxes() end
-end)
+gTeam:AddButton({ Name = "Refrescar equipos", Callback = function() rebuildTeams() end })
 
-task.spawn(function()
-    for _ = 1, 30 do
-        task.wait(1)
-        if #teamNames() > 0 then
-            initTeams()
-            rebuildTeams()
-            return
-        end
-    end
-end)
+--========================= ESP =========================
+local SubESP = TabESP:AddSubtab("General")
 
-Teams.ChildAdded:Connect(function()
-    initTeams()
-    rebuildTeams()
-end)
+local gESP = SubESP:AddGroup("General", Icons.ghost, "Left", 280)
+gESP:AddCheckbox({ Name = "Activar ESP", Default = false, Callback = function(v)
+    ESP.enabled = v
+    if not v then clearESP() end
+end })
+gESP:AddColorPicker({ Name = "Color", Default = ESP.color, Callback = function(c) ESP.color = c end })
+gESP:AddSlider({ Name = "Brillo", Min = 0, Max = 1, Default = 0.35, Decimals = 2, Callback = function(v) ESP.hlAlpha = v end })
+gESP:AddCheckbox({ Name = "Atravesar paredes", Default = true, Callback = function(v) ESP.walls = v end })
+gESP:AddSlider({ Name = "Distancia máx.", Min = 50, Max = 2000, Default = 600, Suffix = "m", Callback = function(v) ESP.maxDist = v end })
 
-local sizeContent = group(pageHB, "hb", "Tamaño", 3)
-slider(sizeContent, pageHB, "Tamaño del hitbox", 1, 2, 14, 4, 0, function(v)
-    HB.size = v
-    if HB.enabled then refreshHitboxes() end
-end)
+local gData = SubESP:AddGroup("Datos", Icons.feather, "Right", 280)
+gData:AddCheckbox({ Name = "Nombre", Default = true, Callback = function(v) ESP.showName = v end })
+gData:AddColorPicker({ Name = "Color nombre", Default = ESP.nameColor, Callback = function(c) ESP.nameColor = c end })
+gData:AddCheckbox({ Name = "Distancia", Default = true, Callback = function(v) ESP.showDist = v end })
+gData:AddCheckbox({ Name = "Barra de vida", Default = true, Callback = function(v) ESP.showHealth = v end })
+gData:AddColorPicker({ Name = "Color vida", Default = ESP.hpColor, Callback = function(c) ESP.hpColor = c end })
+gData:AddSlider({ Name = "Tamaño texto", Min = 9, Max = 20, Default = 13, Callback = function(v) ESP.textSize = v end })
+gData:AddDropdown({ Name = "Estilo", Items = { "Completo", "Esquinas" }, Callback = function(v) ESP.style = v end })
+gData:AddSlider({ Name = "Ancho caja", Min = 40, Max = 160, Default = 80, Callback = function(v) ESP.boxW = v end })
+gData:AddCheckbox({ Name = "Relleno", Default = false, Callback = function(v) ESP.fill = v end })
+gData:AddSlider({ Name = "Transp. relleno", Min = 0, Max = 1, Default = 0.85, Decimals = 2, Callback = function(v) ESP.fillTransparency = v end })
 
-local boxContent = group(pageHB, "hb", "Caja visual", 4)
-toggle(boxContent, "Mostrar caja", 1, false, function(v)
-    HB.show = v
-    if HB.enabled then refreshHitboxes() end
-end)
-cycle(boxContent, "Forma", 2, {"Block", "Ball", "Cylinder"}, 1, function(v)
-    HB.shape = v
-    if HB.enabled then refreshHitboxes() end
-end)
-slider(boxContent, pageHB, "Transparencia", 3, 0, 1, 0.6, 2, function(v)
-    HB.transparency = v
-    if HB.enabled then refreshHitboxes() end
-end)
-slider(boxContent, pageHB, "Color", 4, 0, 360, 0, 0, function(v)
-    HB.hue = v
-    if HB.enabled then refreshHitboxes() end
-end)
+--========================= INFO =========================
+local SubInfo = TabInfo:AddSubtab("Info")
 
-local utilContent = group(pageHB, "hb", "Utilidades", 5)
-action(utilContent, "Volverse criminal (TP)", 1, function()
+local gCredit = SubInfo:AddGroup("Creador", Icons.crown, "Left", 150)
+gCredit:AddLabel("script made by: xionyx_12", Theme.Accent)
+gCredit:AddLabel("(en tiktok / on tiktok)")
+gCredit:AddLabel("Prison Life · v18")
+gCredit:AddLabel("Hitbox expander + ESP")
+
+local gUtil = SubInfo:AddGroup("Utilidades", Icons.hammer, "Right", 150)
+gUtil:AddButton({ Name = "Volverse criminal (TP)", Callback = function()
     local c = LP.Character
     local root = c and c:FindFirstChild("HumanoidRootPart")
     if not root then return end
-    root.CFrame = CFrame.new(CRIM_POS)
-end)
-note(utilContent, "te lleva al punto de escape del patio", 2)
+    root.CFrame = CFrame.new(CRIM_POS + Vector3.new(0, 2, 0))
+end })
+gUtil:AddButton({ Name = "Reaparecer", Callback = function()
+    local c = LP.Character
+    local h = c and c:FindFirstChildOfClass("Humanoid")
+    if h then h.Health = 0 end
+end })
 
--- ============================ CONTENIDO ESP ============================
-toggle(pageESP, "Activar ESP", 1, false, function(v)
-    ESP.enabled = v
-    if v then
-        for _, p in ipairs(Players:GetPlayers()) do newESP(p) end
-    else
-        clearESP()
-    end
-end)
+local gHelp = SubInfo:AddGroup("Cómo usar", Icons.feather, "Left", 240)
+gHelp:AddLabel("1. HITBOX: activá y elegí los equipos.")
+gHelp:AddLabel("2. ESP: activá y configurá a gusto.")
+gHelp:AddLabel("3. El botón flotante abre y cierra el menú.")
+gHelp:AddLabel("4. Insert también lo oculta (PC).")
+gHelp:AddSeparator()
+gHelp:AddLabel("A los presos tranquilos no les entra daño aunque la caja los marque: es del juego.")
+gHelp:AddLabel("Si un jugador está sentado en un auto la hitbox se pausa y vuelve al bajarse.")
 
-local presets = Instance.new("Frame")
-presets.Size = UDim2.new(1, 0, 0, 34)
-presets.BackgroundTransparency = 1
-presets.LayoutOrder = 2
-presets.Parent = pageESP
-local pl = Instance.new("UIListLayout")
-pl.FillDirection = Enum.FillDirection.Horizontal
-pl.Padding = UDim.new(0, 5)
-pl.Parent = presets
-
-local refs = {}
-
-local function presetBtn(text, order, cb)
-    local b = Instance.new("TextButton")
-    b.Size = UDim2.new(1 / 3, -4, 1, 0)
-    b.BackgroundColor3 = Color3.fromRGB(38, 41, 48)
-    b.BorderSizePixel = 0
-    b.Font = Enum.Font.GothamBold
-    b.TextSize = 10
-    b.TextColor3 = Color3.fromRGB(205, 210, 220)
-    b.Text = text
-    b.LayoutOrder = order
-    b.Parent = presets
-    Instance.new("UICorner", b).CornerRadius = UDim.new(0, 8)
-    b.MouseButton1Click:Connect(function()
-        b.BackgroundColor3 = Color3.fromRGB(60, 64, 74)
-        task.delay(0.15, function() b.BackgroundColor3 = Color3.fromRGB(38, 41, 48) end)
-        cb()
-    end)
-    return b
-end
-
-local nameContent = group(pageESP, "esp", "Nombre", 3)
-refs.showName = toggle(nameContent, "Mostrar nombre", 1, true, function(v) ESP.showName = v end)
-refs.nameHue = slider(nameContent, pageESP, "Color del nombre", 2, 0, 360, 145, 0, function(v) ESP.nameHue = v end)
-refs.showTeam = toggle(nameContent, "Mostrar equipo", 3, false, function(v) ESP.showTeam = v end)
-
-local distContent = group(pageESP, "esp", "Distancia", 4)
-refs.showDist = toggle(distContent, "Mostrar distancia", 1, true, function(v) ESP.showDist = v end)
-refs.distUnit = cycle(distContent, "Unidad", 2, {"m", "studs"}, 1, function(v) ESP.distUnit = v end)
-refs.distHue = slider(distContent, pageESP, "Color de distancia", 3, 0, 360, 145, 0, function(v) ESP.distHue = v end)
-
-local hpContent = group(pageESP, "esp", "Vida", 5)
-refs.showHealth = toggle(hpContent, "Barra de vida", 1, true, function(v) ESP.showHealth = v end)
-refs.healthHue = slider(hpContent, pageESP, "Color de la barra", 2, 0, 360, 120, 0, function(v) ESP.healthHue = v end)
-refs.healthWidth = slider(hpContent, pageESP, "Ancho de la barra", 3, 1, 8, 3, 0, function(v) ESP.healthWidth = v end)
-refs.showHealthText = toggle(hpContent, "Texto de vida", 4, false, function(v) ESP.showHealthText = v end)
-
-local dotContent = group(pageESP, "esp", "Marca", 6)
-refs.showDot = toggle(dotContent, "Punto sobre la cabeza", 1, false, function(v) ESP.showDot = v end)
-refs.dotHue = slider(dotContent, pageESP, "Color del punto", 2, 0, 360, 145, 0, function(v) ESP.dotHue = v end)
-
-local eboxContent = group(pageESP, "esp", "Caja", 7)
-refs.showBox = toggle(eboxContent, "Mostrar caja", 1, false, function(v) ESP.showBox = v end)
-refs.boxStyle = cycle(eboxContent, "Estilo de caja", 2, {"Completo", "Esquinas"}, 1, function(v) ESP.boxStyle = v end)
-refs.boxThickness = slider(eboxContent, pageESP, "Grosor de caja", 3, 1, 4, 1, 0, function(v) ESP.boxThickness = v end)
-refs.boxFill = toggle(eboxContent, "Relleno de caja", 4, false, function(v) ESP.boxFill = v end)
-refs.boxFillTransparency = slider(eboxContent, pageESP, "Transparencia relleno", 5, 0, 1, 0.85, 2, function(v) ESP.boxFillTransparency = v end)
-refs.boxW = slider(eboxContent, pageESP, "Ancho de caja", 6, 40, 160, 80, 0, function(v) ESP.boxW = v end)
-refs.hue = slider(eboxContent, pageESP, "Color de caja", 7, 0, 360, 145, 0, function(v) ESP.hue = v end)
-
-local glowContent = group(pageESP, "esp", "Brillo", 8)
-refs.highlight = toggle(glowContent, "Brillo", 1, true, function(v) ESP.highlight = v end)
-refs.hlFill = slider(glowContent, pageESP, "Relleno del brillo", 2, 0, 1, 0.35, 2, function(v) ESP.hlFill = v end)
-refs.hlOutline = toggle(glowContent, "Contorno del brillo", 3, true, function(v) ESP.hlOutline = v end)
-
-local textContent = group(pageESP, "esp", "Texto", 9)
-refs.textSize = slider(textContent, pageESP, "Tamaño de texto", 1, 10, 22, 14, 0, function(v) ESP.textSize = v end)
-refs.textStroke = slider(textContent, pageESP, "Contorno del texto", 2, 0, 1, 0.4, 2, function(v) ESP.textStroke = v end)
-refs.teamColor = toggle(textContent, "Color por equipo", 3, false, function(v) ESP.teamColor = v end)
-
-local rangeContent = group(pageESP, "esp", "Alcance", 10)
-refs.maxDist = slider(rangeContent, pageESP, "Distancia máxima", 1, 50, 2000, 500, 0, function(v) ESP.maxDist = v end)
-refs.fade = toggle(rangeContent, "Desvanecer con la distancia", 2, false, function(v) ESP.fade = v end)
-
-local function applyPreset(kind)
-    if kind == "limpio" then
-        refs.highlight.set(true)
-        refs.hlFill.set(0.28)
-        refs.hlOutline.set(true)
-        refs.showName.set(true)
-        refs.showDist.set(false)
-        refs.showHealth.set(false)
-        refs.showHealthText.set(false)
-        refs.showBox.set(false)
-        refs.showDot.set(true)
-        refs.showTeam.set(false)
-        refs.fade.set(true)
-    elseif kind == "equilibrado" then
-        refs.highlight.set(true)
-        refs.hlFill.set(0.35)
-        refs.hlOutline.set(true)
-        refs.showName.set(true)
-        refs.showDist.set(true)
-        refs.showHealth.set(true)
-        refs.showHealthText.set(false)
-        refs.showBox.set(false)
-        refs.showDot.set(false)
-        refs.showTeam.set(false)
-        refs.fade.set(true)
-    elseif kind == "completo" then
-        refs.highlight.set(true)
-        refs.hlFill.set(0.42)
-        refs.hlOutline.set(true)
-        refs.showName.set(true)
-        refs.showDist.set(true)
-        refs.showHealth.set(true)
-        refs.showHealthText.set(true)
-        refs.showBox.set(true)
-        refs.boxStyle.set("Completo")
-        refs.showDot.set(false)
-        refs.showTeam.set(true)
-        refs.fade.set(false)
-    end
-end
-
-presetBtn("LIMPIO", 1, function() applyPreset("limpio") end)
-presetBtn("MEDIO", 2, function() applyPreset("equilibrado") end)
-presetBtn("COMPLETO", 3, function() applyPreset("completo") end)
-
--- ============================ CONTENIDO INFO ============================
-infoCard(pageInfo, 1, "Creador", "script made by: xionyx_12\n(en tiktok / on tiktok)\n\nSi lo compartís, dejá el crédito.")
-
-infoCard(pageInfo, 2, "Qué hace", "Hitbox expander real: agranda la raíz del personaje enemigo en tu cliente, así los tiros que pasan cerca registran. La bala nunca se redirige.\n\nESP configurable con brillo, nombre, equipo, distancia, barra de vida, punto y caja.")
-
-infoCard(pageInfo, 3, "Cómo se usa", "HITBOX: activá el expander y elegí los equipos donde querés que aplique.\n\nESP: activalo, elegí un preset arriba y ajustá lo que quieras en los grupos.\n\nUtilidades te lleva al punto de escape para volverte criminal.\n\nLa X cierra el menú y el botón flotante lo vuelve a abrir.")
-
-infoCard(pageInfo, 4, "Notas", "A los presos tranquilos no les entra daño aunque la caja los marque: es del juego, no del script.\n\nSi un jugador está sentado en un auto la hitbox se pausa para no romper el asiento, y vuelve al bajarse.\n\nLa caja visual es solo referencia, el daño lo da el hitbox real.")
-
-infoCard(pageInfo, 5, "Créditos", "Hecho por xionyx_12 en TikTok.\nSi lo ves publicado por otra cuenta, es copia.")
+local gNote = SubInfo:AddGroup("Notas", Icons.ad, "Right", 240)
+gNote:AddLabel("El daño lo da el HumanoidRootPart escalado, que el servidor sí conoce. La caja es solo referencia.")
+gNote:AddLabel("Si ves torsos gigantes pegados, apagá y volvé a prender: el script restaura el tamaño original solo.")
+gNote:AddLabel("Créditos de la UI: Barlas (discord 5nqs).")
 
 initTeams()
 rebuildTeams()
-selectTab("hb")
+TabHB:Select()
