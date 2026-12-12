@@ -8,7 +8,6 @@ local Players    = game:GetService("Players")
 local Teams      = game:GetService("Teams")
 local LP         = Players.LocalPlayer
 
--- limpieza de restos de ejecuciones anteriores
 for _, p in ipairs(workspace:GetChildren()) do
     if p.Name:match("^HB_") then pcall(function() p:Destroy() end) end
 end
@@ -187,6 +186,10 @@ end
 local function isMove(i)
     return i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch
 end
+local function inRect(m, pos, size)
+    return m.X >= pos.X and m.X <= pos.X + size.X
+        and m.Y >= pos.Y and m.Y <= pos.Y + size.Y
+end
 
 function Library:CreateWindow(cfg)
     cfg = cfg or {}
@@ -214,7 +217,6 @@ function Library:CreateWindow(cfg)
     })
     Window.Main = main
 
-    -- escala automatica para celular
     local uiScale = New("UIScale", { Parent = main })
     local function fit()
         local cam = workspace.CurrentCamera
@@ -306,6 +308,20 @@ function Library:CreateWindow(cfg)
     end
     Window.Animate = animatePage
 
+    -- un solo popup abierto a la vez
+    local currentPopup = nil
+    local function openPopup(closeFn)
+        if currentPopup and currentPopup ~= closeFn then pcall(currentPopup) end
+        currentPopup = closeFn
+    end
+    local function closePopup()
+        if currentPopup then
+            local f = currentPopup
+            currentPopup = nil
+            pcall(f)
+        end
+    end
+
     -- boton flotante (celular)
     local fab = New("TextButton", {
         Name = "Open", Size = UDim2.fromOffset(44, 44), Position = UDim2.new(1, -56, 0.5, -22),
@@ -314,6 +330,7 @@ function Library:CreateWindow(cfg)
     }, { Corner(22), Stroke(Theme.Accent, 0.5) })
 
     local function setVisible(v)
+        closePopup()
         main.Visible = v
         fab.Visible = not v
         Tween(blur, .3, { Size = v and (cfg.Blur or 12) or 0 })
@@ -392,6 +409,7 @@ function Library:CreateWindow(cfg)
 
         function Tab:Select()
             if Window.CurrentTab == Tab then return end
+            closePopup()
             for _, t in ipairs(Window.Tabs) do
                 Tween(t.Button, .3, { BackgroundTransparency = 1 })
                 t.SubBar.Visible = false
@@ -587,12 +605,18 @@ function Library:CreateWindow(cfg)
                         Tween(popup, .15, { Size = UDim2.fromOffset(130, 0) }).Completed:Connect(function() if not open then popup.Visible = false end end)
                     end
                     function obj:Open()
+                        openPopup(function() obj:Close() end)
                         open = true
                         build()
                         local ap = box.AbsolutePosition
-                        popup.Position = UDim2.fromOffset(ap.X, ap.Y + 22)
+                        local vp = workspace.CurrentCamera.ViewportSize
+                        local h = math.min(#items, 8) * 20
+                        popup.Position = UDim2.fromOffset(
+                            math.clamp(ap.X, 8, vp.X - 138),
+                            math.clamp(ap.Y + 22, 8, vp.Y - h - 8)
+                        )
                         popup.Visible = true
-                        Tween(popup, .2, { Size = UDim2.fromOffset(130, math.min(#items, 8) * 20) })
+                        Tween(popup, .2, { Size = UDim2.fromOffset(130, h) })
                     end
                     function obj:Set(v)
                         sel = v; pv.Text = tostring(v)
@@ -603,14 +627,16 @@ function Library:CreateWindow(cfg)
                     function obj:Get() return sel end
                     box.MouseEnter:Connect(function() Tween(box, .2, { BackgroundColor3 = Theme.FrameInactive:Lerp(Theme.FrameActive, .5) }) end)
                     box.MouseLeave:Connect(function() Tween(box, .2, { BackgroundColor3 = Theme.FrameInactive }) end)
-                    box.MouseButton1Click:Connect(function() if open then obj:Close() else obj:Open() end end)
                     UserInputService.InputBegan:Connect(function(i)
-                        if open and i.UserInputType == Enum.UserInputType.MouseButton1 then
-                            local m, p, s = i.Position, popup.AbsolutePosition, popup.AbsoluteSize
-                            local b, bs = box.AbsolutePosition, box.AbsoluteSize
-                            local inPop = m.X >= p.X and m.X <= p.X + s.X and m.Y >= p.Y and m.Y <= p.Y + s.Y
-                            local inBox = m.X >= b.X and m.X <= b.X + bs.X and m.Y >= b.Y and m.Y <= b.Y + bs.Y
-                            if not inPop and not inBox then obj:Close() end
+                        if i.UserInputType ~= Enum.UserInputType.MouseButton1
+                            and i.UserInputType ~= Enum.UserInputType.Touch then return end
+                        local m = i.Position
+                        if inRect(m, box.AbsolutePosition, box.AbsoluteSize) then
+                            if open then obj:Close() else obj:Open() end
+                            return
+                        end
+                        if open and not inRect(m, popup.AbsolutePosition, popup.AbsoluteSize) then
+                            obj:Close()
                         end
                     end)
                     flag(o.Flag, sel)
@@ -714,18 +740,30 @@ function Library:CreateWindow(cfg)
                     end
                     UserInputService.InputChanged:Connect(function(i) if mode and isMove(i) then drag(i.Position) end end)
                     UserInputService.InputEnded:Connect(function(i) if isPtr(i) then mode = nil end end)
-                    prev.MouseButton1Click:Connect(function()
-                        pop.Visible = not pop.Visible
+
+                    local function closePop() pop.Visible = false end
+                    local function openPop()
+                        openPopup(closePop)
                         local ap = prev.AbsolutePosition
-                        pop.Position = UDim2.fromOffset(ap.X + 24, ap.Y)
-                    end)
+                        local vp = workspace.CurrentCamera.ViewportSize
+                        pop.Position = UDim2.fromOffset(
+                            math.clamp(ap.X + 24, 8, vp.X - 188),
+                            math.clamp(ap.Y, 8, vp.Y - 222)
+                        )
+                        pop.Visible = true
+                    end
+
                     UserInputService.InputBegan:Connect(function(i)
-                        if pop.Visible and i.UserInputType == Enum.UserInputType.MouseButton1 then
-                            local m, p, sz = i.Position, pop.AbsolutePosition, pop.AbsoluteSize
-                            local b = prev.AbsolutePosition
-                            local inPop = m.X >= p.X and m.X <= p.X + sz.X and m.Y >= p.Y and m.Y <= p.Y + sz.Y
-                            local inPrev = m.X >= b.X and m.X <= b.X + 16 and m.Y >= b.Y and m.Y <= b.Y + 16
-                            if not inPop and not inPrev then pop.Visible = false end
+                        if i.UserInputType ~= Enum.UserInputType.MouseButton1
+                            and i.UserInputType ~= Enum.UserInputType.Touch then return end
+                        local m = i.Position
+                        local b, bs = prev.AbsolutePosition, prev.AbsoluteSize
+                        if inRect(m, b - Vector2.new(3, 3), bs + Vector2.new(6, 6)) then
+                            if pop.Visible then closePop() else openPop() end
+                            return
+                        end
+                        if pop.Visible and not inRect(m, pop.AbsolutePosition, pop.AbsoluteSize) then
+                            closePop()
                         end
                     end)
                     refresh()
@@ -789,6 +827,7 @@ end
 --============================================================
 local hbParts = {}
 local scaled = {}
+local espObjs = {}
 
 local function bodyOf(char)
     return char:FindFirstChild("Torso")
@@ -950,12 +989,15 @@ Players.PlayerAdded:Connect(watchPlayer)
 Players.PlayerRemoving:Connect(function(plr)
     destroyHitbox(plr)
     restore(plr)
-    espObjs[plr] = nil
+    local o = espObjs[plr]
+    if o then
+        pcall(function() o.hl:Destroy() end)
+        pcall(function() o.bg:Destroy() end)
+        espObjs[plr] = nil
+    end
 end)
 
 -- ============================ ESP ============================
-local espObjs = {}
-
 local function removeESP(plr)
     local o = espObjs[plr]
     if not o then return end
@@ -1245,7 +1287,7 @@ local SubInfo = TabInfo:AddSubtab("Info")
 local gCredit = SubInfo:AddGroup("Creador", Icons.crown, "Left", 150)
 gCredit:AddLabel("script made by: xionyx_12", Theme.Accent)
 gCredit:AddLabel("(en tiktok / on tiktok)")
-gCredit:AddLabel("Prison Life · v18")
+gCredit:AddLabel("Prison Life · v19")
 gCredit:AddLabel("Hitbox expander + ESP")
 
 local gUtil = SubInfo:AddGroup("Utilidades", Icons.hammer, "Right", 150)
