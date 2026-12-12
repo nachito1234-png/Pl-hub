@@ -330,10 +330,12 @@ function Library:CreateWindow(cfg)
     }, { Corner(22), Stroke(Theme.Accent, 0.5) })
 
     local function setVisible(v)
-        closePopup()
-        main.Visible = v
-        fab.Visible = not v
-        Tween(blur, .3, { Size = v and (cfg.Blur or 12) or 0 })
+    closePopup() -- <--- ESTA ES LA CLAVE: cierra cualquier dropdown o colorpicker abierto
+    main.Visible = v
+    fab.Visible = not v
+    Tween(blur, .3, { Size = v and (cfg.Blur or 12) or 0 })
+end
+
     end
     Window.SetVisible = setVisible
     closeBtn.MouseButton1Click:Connect(function() setVisible(false) end)
