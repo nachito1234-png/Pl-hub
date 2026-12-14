@@ -259,13 +259,12 @@ function Library:CreateWindow(cfg)
 
     local blur = New("BlurEffect", { Size = 0, Name = "NeverloseBlur", Parent = Lighting })
 
-    local main = New("CanvasGroup", {
+    local main = New("Frame", {
         Name = "Main",
         Size = UDim2.fromOffset(690, 500),
         AnchorPoint = Vector2.new(0.5, 0.5),
         Position = UDim2.fromScale(0.5, 0.5),
         BackgroundTransparency = 1,
-        GroupTransparency = 0,
         Parent = gui,
     })
     Window.Main = main
@@ -382,8 +381,12 @@ function Library:CreateWindow(cfg)
         Size = UDim2.fromOffset(490, 404), Position = UDim2.fromOffset(185, 81),
         BackgroundTransparency = 1, ClipsDescendants = true, Parent = main,
     })
-    -- Frame (no CanvasGroup): los CanvasGroup anidados se rompen en movil
     local fade = New("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Parent = pageHolder })
+
+    local overlay = New("Frame", {
+        Size = UDim2.fromScale(1, 1), BackgroundColor3 = Theme.WindowBg,
+        BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 80, Parent = main,
+    })
 
     local function animatePage()
         pageHolder.Position = UDim2.fromOffset(185, 84)
@@ -426,7 +429,7 @@ function Library:CreateWindow(cfg)
             Parent = notifHolder,
         }, { Corner(6), Stroke(color or Theme.Accent, 0.4) })
 
-        local bar = New("Frame", {
+        New("Frame", {
             Size = UDim2.fromOffset(3, 34),
             BackgroundColor3 = color or Theme.Accent,
             BorderSizePixel = 0,
@@ -492,12 +495,12 @@ function Library:CreateWindow(cfg)
             local fy = fab.AbsolutePosition.Y + fab.AbsoluteSize.Y / 2
             fab.Visible = false
             main.Visible = true
-            main.GroupTransparency = 1
+            overlay.BackgroundTransparency = 0
+            Tween(overlay, .3, { BackgroundTransparency = 1 })
             uiScale.Scale = fitScale * 0.75
             main.Position = UDim2.new(0.5, fx - vp.X / 2, 0.5, fy - vp.Y / 2)
             Tween(main, .5, { Position = UDim2.fromScale(.5, .5) }, Enum.EasingStyle.Back)
             Tween(uiScale, .5, { Scale = fitScale }, Enum.EasingStyle.Back)
-            Tween(main, .28, { GroupTransparency = 0 })
             Tween(blur, .4, { Size = cfg.Blur or 12 })
             animatePage()
         else
@@ -505,11 +508,12 @@ function Library:CreateWindow(cfg)
             local fy = fab.AbsolutePosition.Y + fab.AbsoluteSize.Y / 2
             Tween(main, .32, { Position = UDim2.new(0.5, fx - vp.X / 2, 0.5, fy - vp.Y / 2) }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
             Tween(uiScale, .32, { Scale = fitScale * 0.6 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
-            Tween(main, .26, { GroupTransparency = 1 })
+            Tween(overlay, .26, { BackgroundTransparency = 0 })
             Tween(blur, .3, { Size = 0 })
             task.delay(.3, function()
                 if not main.Visible then return end
                 main.Visible = false
+                overlay.BackgroundTransparency = 1
                 uiScale.Scale = fitScale
                 fab.Visible = true
                 fab.Size = UDim2.fromOffset(20, 20)
@@ -1732,7 +1736,7 @@ task.spawn(function()
     end
 end)
 
-local hudTitle = Label({ Text = "XIONYX", Font = Theme.FontBold, TextSize = 10, TextColor3 = Theme.Accent,
+Label({ Text = "XIONYX", Font = Theme.FontBold, TextSize = 10, TextColor3 = Theme.Accent,
     Position = UDim2.fromOffset(8, 4), Size = UDim2.fromOffset(134, 12), Parent = hud })
 local hudInfo = Label({ Text = "", TextSize = 10, TextColor3 = Theme.TextDisabled,
     Position = UDim2.fromOffset(8, 17), Size = UDim2.fromOffset(134, 12), Parent = hud })
@@ -2051,7 +2055,7 @@ local SubInfo = TabInfo:AddSubtab("Info")
 local gCredit = SubInfo:AddGroup("Creador", Icons.crown, "Left", 120)
 gCredit:AddLabel("script made by: xionyx_12", Theme.Accent)
 gCredit:AddLabel("(en tiktok / on tiktok)")
-gCredit:AddLabel("Prison Life · v25")
+gCredit:AddLabel("Prison Life · v26")
 
 local gKeys = SubInfo:AddGroup("Teclas", Icons.code, "Left", 110)
 gKeys:AddLabel("Insert: abrir / cerrar menú")
@@ -2075,4 +2079,4 @@ gCred2:AddParagraph("Hecho por xionyx_12 en TikTok. Si lo ves publicado por otra
 initTeams()
 rebuildTeams()
 TabHB:Select()
-Notify("XIONYX HUB", "cargado · " .. #teamNames() .. " equipos", Theme.Accent)
+Notify("XIONYX HUB", "cargado · " + #teamNames() .. " equipos", Theme.Accent)
