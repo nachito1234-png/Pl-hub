@@ -382,13 +382,12 @@ function Library:CreateWindow(cfg)
         Size = UDim2.fromOffset(490, 404), Position = UDim2.fromOffset(185, 81),
         BackgroundTransparency = 1, ClipsDescendants = true, Parent = main,
     })
-    local fade = New("CanvasGroup", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Parent = pageHolder })
+    -- Frame (no CanvasGroup): los CanvasGroup anidados se rompen en movil
+    local fade = New("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Parent = pageHolder })
 
     local function animatePage()
-        fade.GroupTransparency = 1
-        pageHolder.Position = UDim2.fromOffset(185, 81)
-        Tween(fade, 0.3, { GroupTransparency = 0 })
-        Tween(pageHolder, 0.35, { Position = UDim2.fromOffset(185, 76) }, Enum.EasingStyle.Quint)
+        pageHolder.Position = UDim2.fromOffset(185, 84)
+        Tween(pageHolder, 0.32, { Position = UDim2.fromOffset(185, 76) }, Enum.EasingStyle.Quint)
     end
     Window.Animate = animatePage
 
@@ -428,7 +427,7 @@ function Library:CreateWindow(cfg)
         }, { Corner(6), Stroke(color or Theme.Accent, 0.4) })
 
         local bar = New("Frame", {
-            Size = UDim2.fromOffset(3, 40),
+            Size = UDim2.fromOffset(3, 34),
             BackgroundColor3 = color or Theme.Accent,
             BorderSizePixel = 0,
             Parent = card,
@@ -443,7 +442,6 @@ function Library:CreateWindow(cfg)
             Text = bodyText or "", TextSize = 10, TextColor3 = Theme.TextDisabled,
             Position = UDim2.fromOffset(10, 20), Size = UDim2.new(1, -16, 0, 12), Parent = card,
         })
-        bar.Size = UDim2.fromOffset(3, 34)
 
         card.Position = UDim2.fromOffset(190, 0)
         Pop(card, .3, { Size = UDim2.fromOffset(190, 38), Position = UDim2.fromOffset(0, 0) })
@@ -470,12 +468,10 @@ function Library:CreateWindow(cfg)
         BackgroundTransparency = 1, BorderSizePixel = 0, Parent = fab,
     }, { Corner(23), Stroke(Theme.Accent, 0.7) })
 
-    local pulseOn = false
     task.spawn(function()
         while gui.Parent do
             task.wait(.9)
             if fab.Visible then
-                pulseOn = true
                 Tween(fabGlow, .8, { BackgroundTransparency = 0.82 })
                 Tween(fab, .4, { Size = UDim2.fromOffset(50, 50) }, Enum.EasingStyle.Sine)
                 task.wait(.4)
@@ -503,7 +499,6 @@ function Library:CreateWindow(cfg)
             Tween(uiScale, .5, { Scale = fitScale }, Enum.EasingStyle.Back)
             Tween(main, .28, { GroupTransparency = 0 })
             Tween(blur, .4, { Size = cfg.Blur or 12 })
-            task.wait(.02)
             animatePage()
         else
             local fx = fab.AbsolutePosition.X + fab.AbsoluteSize.X / 2
@@ -519,7 +514,6 @@ function Library:CreateWindow(cfg)
                 fab.Visible = true
                 fab.Size = UDim2.fromOffset(20, 20)
                 Pop(fab, .35, { Size = UDim2.fromOffset(46, 46) })
-                Pop(fabGlow, .35, { BackgroundTransparency = 1 })
             end)
         end
     end
@@ -527,7 +521,7 @@ function Library:CreateWindow(cfg)
     closeBtn.MouseButton1Click:Connect(function() setVisible(false) end)
 
     do
-        local fdrag, fstart, fpos, moved
+        local fdrag, fstart, fpos, moved = false, nil, nil, 0
         fab.InputBegan:Connect(function(i)
             if isPtr(i) then
                 fdrag, moved, fstart, fpos = true, 0, i.Position, fab.Position
@@ -541,14 +535,13 @@ function Library:CreateWindow(cfg)
             end
         end)
         UserInputService.InputEnded:Connect(function(i)
-            if isPtr(i) then
-                fdrag = false
-                if moved < 10 then
-                    Ripple(fab, Theme.Accent)
-                    Tween(fab, .12, { Rotation = -90 })
-                    task.delay(.12, function() Tween(fab, .2, { Rotation = 0 }) end)
-                    setVisible(true)
-                end
+            if not isPtr(i) or not fdrag then return end
+            fdrag = false
+            if moved < 10 then
+                Ripple(fab, Theme.Accent)
+                Tween(fab, .12, { Rotation = -90 })
+                task.delay(.12, function() Tween(fab, .2, { Rotation = 0 }) end)
+                setVisible(true)
             end
         end)
     end
@@ -606,7 +599,7 @@ function Library:CreateWindow(cfg)
             Size = UDim2.fromScale(1, 1), BackgroundColor3 = Theme.Button, Visible = false, Parent = subHolder,
         }, { Corner(4), Stroke(), New("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, SortOrder = Enum.SortOrder.LayoutOrder }) })
 
-        Tab.Button, Tab.SubBar = btn, subBar
+        Tab.Button, Tab.SubBar, Tab.Marker = btn, subBar, marker
 
         local function layoutSubs()
             local n = #Tab.Subtabs
@@ -631,7 +624,6 @@ function Library:CreateWindow(cfg)
             animatePage()
         end
         btn.MouseButton1Click:Connect(function() Tab:Select() end)
-        Tab.Marker = marker
 
         function Tab:AddSubtab(sname)
             local Sub = {}
@@ -738,7 +730,6 @@ function Library:CreateWindow(cfg)
                         state = v
                         Tween(sw, .25, { BackgroundColor3 = v and Theme.FrameActive or Theme.FrameInactive })
                         Tween(knob, .28, { Position = UDim2.new(0, v and 22 or 8, 0.5, 0), BackgroundColor3 = v and Theme.Accent or Theme.TextDisabled }, Enum.EasingStyle.Back)
-                        Tween(knob, .2, { Size = UDim2.fromOffset(v and 16 or 14, v and 16 or 14) })
                         Tween(lbl, .2, { TextColor3 = v and Theme.Text or Theme.TextDisabled })
                         flag(o.Flag, v)
                         if o.Callback then task.spawn(o.Callback, v) end
@@ -1347,7 +1338,7 @@ task.spawn(function()
         if ESP.enabled and ESP.aimedBoost then
             local cam = workspace.CurrentCamera
             local ray = Ray.new(cam.CFrame.Position, cam.CFrame.LookVector * ESP.maxDist)
-            local hit, pos = workspace:FindPartOnRayWithIgnoreList(ray, { LP.Character })
+            local hit = workspace:FindPartOnRayWithIgnoreList(ray, { LP.Character })
             local model = hit and hit:FindFirstAncestorOfClass("Model")
             if model then
                 local plr = Players:GetPlayerFromCharacter(model)
@@ -1627,8 +1618,6 @@ local function newESP(plr)
 
     espObjs[plr] = o
     styleESP(o, 0)
-    bg.GroupTransparency = 1
-    Tween(bg, .3, { GroupTransparency = 0 })
 end
 
 task.spawn(function()
@@ -2062,7 +2051,7 @@ local SubInfo = TabInfo:AddSubtab("Info")
 local gCredit = SubInfo:AddGroup("Creador", Icons.crown, "Left", 120)
 gCredit:AddLabel("script made by: xionyx_12", Theme.Accent)
 gCredit:AddLabel("(en tiktok / on tiktok)")
-gCredit:AddLabel("Prison Life · v24")
+gCredit:AddLabel("Prison Life · v25")
 
 local gKeys = SubInfo:AddGroup("Teclas", Icons.code, "Left", 110)
 gKeys:AddLabel("Insert: abrir / cerrar menú")
