@@ -200,6 +200,19 @@ local function Ripple(parent, color)
     task.delay(.5, function() pcall(function() r:Destroy() end) end)
 end
 
+-- canvas manual: AutomaticCanvasSize no funciona en todas las versiones
+local function AutoCanvas(sf, lay, extra)
+    task.spawn(function()
+        while sf.Parent do
+            task.wait(0.25)
+            local h = math.ceil(lay.AbsoluteContentSize.Y) + (extra or 20)
+            if sf.CanvasSize.Y.Offset ~= h then
+                sf.CanvasSize = UDim2.new(0, 0, 0, h)
+            end
+        end
+    end)
+end
+
 local function Label(props)
     props.BackgroundTransparency = 1
     props.Font = props.Font or Theme.Font
@@ -639,13 +652,18 @@ function Library:CreateWindow(cfg)
 
             local page = New("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Visible = false, Parent = fade })
             page._groups = {}
+
             local function column(x)
-                return New("ScrollingFrame", {
+                local lay = New("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder })
+                local sf = New("ScrollingFrame", {
                     Size = UDim2.fromOffset(241, 404), Position = UDim2.fromOffset(x, 0),
                     BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 0,
-                    CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, Parent = page,
-                }, { New("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }) })
+                    CanvasSize = UDim2.new(0, 0, 0, 404), Parent = page,
+                }, { lay })
+                AutoCanvas(sf, lay, 20)
+                return sf
             end
+
             Sub.Left, Sub.Right = column(0), column(249)
             Sub.Button, Sub.Page = sb, page
 
@@ -694,14 +712,18 @@ function Library:CreateWindow(cfg)
                     Size = UDim2.new(1, 0, 1, -20), Position = UDim2.fromOffset(0, 20),
                     BackgroundColor3 = Theme.GroupBoxBg, BorderSizePixel = 0, Parent = holder,
                 }, { Corner(6), Stroke() })
+
+                local lay = New("UIListLayout", { Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder })
                 local list = New("ScrollingFrame", {
                     Size = UDim2.new(1, -24, 1, -1), Position = UDim2.fromOffset(12, 1),
                     BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 0,
-                    CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, Parent = box,
+                    CanvasSize = UDim2.new(0, 0, 0, (height or 404) - 40), Parent = box,
                 }, {
-                    New("UIListLayout", { Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder }),
+                    lay,
                     New("UIPadding", { PaddingTop = UDim.new(0, 10), PaddingBottom = UDim.new(0, 10) }),
                 })
+                AutoCanvas(list, lay, 24)
+
                 local pad = list:FindFirstChildOfClass("UIPadding")
                 G._pad = pad
                 table.insert(page._groups, G)
@@ -813,12 +835,15 @@ function Library:CreateWindow(cfg)
                     Label({ Text = "▼", TextSize = 9, TextXAlignment = Enum.TextXAlignment.Center,
                         Size = UDim2.fromOffset(14, 20), Position = UDim2.new(1, -17, 0, 0), Parent = box })
 
+                    local popLay = New("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder })
                     local popup = New("ScrollingFrame", {
                         Visible = false, ZIndex = 50, Size = UDim2.fromOffset(130, 0),
                         BackgroundColor3 = Theme.FrameInactive, BackgroundTransparency = 0.1, BorderSizePixel = 0,
                         ScrollBarThickness = 2, ScrollBarImageColor3 = Theme.Accent,
-                        CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, Parent = gui,
-                    }, { Corner(3), Stroke(), New("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder }) })
+                        CanvasSize = UDim2.new(0, 0, 0, 160), Parent = gui,
+                    }, { Corner(3), Stroke(), popLay })
+                    AutoCanvas(popup, popLay, 0)
+
                     local obj, open = {}, false
                     local function build()
                         for _, c in ipairs(popup:GetChildren()) do if c:IsA("TextButton") then c:Destroy() end end
@@ -1699,7 +1724,7 @@ for _, plr in ipairs(Players:GetPlayers()) do
             end
         end)
     end
-end
+end)
 
 --============================================================
 -- WINDOW
@@ -2055,7 +2080,7 @@ local SubInfo = TabInfo:AddSubtab("Info")
 local gCredit = SubInfo:AddGroup("Creador", Icons.crown, "Left", 120)
 gCredit:AddLabel("script made by: xionyx_12", Theme.Accent)
 gCredit:AddLabel("(en tiktok / on tiktok)")
-gCredit:AddLabel("Prison Life · v26")
+gCredit:AddLabel("Prison Life · v27")
 
 local gKeys = SubInfo:AddGroup("Teclas", Icons.code, "Left", 110)
 gKeys:AddLabel("Insert: abrir / cerrar menú")
@@ -2079,4 +2104,4 @@ gCred2:AddParagraph("Hecho por xionyx_12 en TikTok. Si lo ves publicado por otra
 initTeams()
 rebuildTeams()
 TabHB:Select()
-Notify("XIONYX HUB", "cargado · " + #teamNames() .. " equipos", Theme.Accent)
+Notify("XIONYX HUB", "cargado · " .. #teamNames() .. " equipos", Theme.Accent)
