@@ -239,6 +239,17 @@ function Library:CreateWindow(cfg)
         workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(fit)
     end
 
+    -- devuelve true solo si el control esta realmente a la vista
+    local function isShown(obj)
+        if not main.Visible then return false end
+        local cur = obj
+        while cur and cur ~= gui do
+            if cur:IsA("GuiObject") and not cur.Visible then return false end
+            cur = cur.Parent
+        end
+        return true
+    end
+
     local function Panel(x, y, w, h, ox, oy, ew, eh, alpha)
         local clip = New("Frame", {
             Size = UDim2.fromOffset(w, h), Position = UDim2.fromOffset(x, y),
@@ -451,6 +462,7 @@ function Library:CreateWindow(cfg)
             Sub.Button, Sub.Page = sb, page
 
             function Sub:Select()
+                closePopup()
                 for _, s in ipairs(Tab.Subtabs) do
                     s.Page.Visible = false
                     Tween(s.Button, .3, { BackgroundTransparency = 1 })
@@ -638,7 +650,7 @@ function Library:CreateWindow(cfg)
                     UserInputService.InputBegan:Connect(function(i)
                         if i.UserInputType ~= Enum.UserInputType.MouseButton1
                             and i.UserInputType ~= Enum.UserInputType.Touch then return end
-                        if not main.Visible then return end
+                        if not isShown(box) then return end
                         local m = i.Position
                         if inRect(m, box.AbsolutePosition, box.AbsoluteSize) then
                             if open then obj:Close() else obj:Open() end
@@ -765,7 +777,7 @@ function Library:CreateWindow(cfg)
                     UserInputService.InputBegan:Connect(function(i)
                         if i.UserInputType ~= Enum.UserInputType.MouseButton1
                             and i.UserInputType ~= Enum.UserInputType.Touch then return end
-                        if not main.Visible then return end
+                        if not isShown(prev) then return end
                         local m = i.Position
                         local b, bs = prev.AbsolutePosition, prev.AbsoluteSize
                         if inRect(m, b - Vector2.new(3, 3), bs + Vector2.new(6, 6)) then
@@ -1534,7 +1546,7 @@ local SubInfo = TabInfo:AddSubtab("Info")
 local gCredit = SubInfo:AddGroup("Creador", Icons.crown, "Left", 120)
 gCredit:AddLabel("script made by: xionyx_12", Theme.Accent)
 gCredit:AddLabel("(en tiktok / on tiktok)")
-gCredit:AddLabel("Prison Life · v22")
+gCredit:AddLabel("Prison Life · v23")
 
 local gHelp = SubInfo:AddGroup("Cómo se usa", Icons.feather, "Left", 230)
 gHelp:AddParagraph("HITBOX: activá el expander y elegí los equipos donde querés que aplique.")
