@@ -701,23 +701,89 @@ function Library:CreateWindow(cfg)
                 LayoutOrder = #Tab.Subtabs + 1, Parent = subBar,
             }, { Corner(4) })
 
-            local page = New("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Visible = false, Parent = fade })
-            page._groups = {}
+            -- sin ScrollingFrame: pagina con recorte y contenido desplazable a mano
+            local page = New("Frame", {
+                Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1,
+                Visible = false, ClipsDescendants = true, Parent = fade,
+            })
+            local content = New("Frame", {
+                Size = UDim2.new(1, 0, 0, 0), Position = UDim2.fromOffset(0, 0),
+                BackgroundTransparency = 1, Parent = page,
+            })
 
-            -- canvas fijo: AutomaticCanvasSize no calcula en este executor
+            local function clampScroll()
+                local h = content.Size.Y.Offset
+                local view = page.AbsoluteSize.Y
+                local maxOff = math.min(0, view - h)
+                local y = content.Position.Y.Offset
+                if y > 0 then y = 0 end
+                if y < maxOff then y = maxOff end
+                content.Position = UDim2.fromOffset(0, y)
+            end
+
             local function column(x)
-                local sf = New("ScrollingFrame", {
-                    Size = UDim2.fromOffset(241, 404), Position = UDim2.fromOffset(x, 0),
-                    BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 0,
-                    CanvasSize = UDim2.new(0, 0, 0, 4000), Parent = page,
-                }, { New("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }) })
-                return sf
+                local c = New("Frame", {
+                    Size = UDim2.fromOffset(241, 20), Position = UDim2.fromOffset(x, 0),
+                    BackgroundTransparency = 1, Parent = content,
+                })
+                New("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }, c)
+                return c
             end
 
             Sub.Left = column(0)
             Sub.Right = column(249)
             Sub.Button = sb
             Sub.Page = page
+            Sub.Content = content
+
+            local function refreshSize()
+                local hL = 20
+                local hR = 20
+                local nL = 0
+                local nR = 0
+                for _, g in ipairs(Sub.Left:GetChildren()) do
+                    if g:IsA("Frame") then
+                        hL += g.Size.Y.Offset
+                        nL += 1
+                    end
+                end
+                for _, g in ipairs(Sub.Right:GetChildren()) do
+                    if g:IsA("Frame") then
+                        hR += g.Size.Y.Offset
+                        nR += 1
+                    end
+                end
+                hL += nL * 8
+                hR += nR * 8
+                Sub.Left.Size = UDim2.fromOffset(241, hL)
+                Sub.Right.Size = UDim2.fromOffset(241, hR)
+                content.Size = UDim2.new(1, 0, 0, math.max(hL, hR) + 24)
+                clampScroll()
+            end
+            Sub.Refresh = refreshSize
+
+            local scrolling = false
+            local scrollStart = nil
+            local scrollPos = nil
+
+            page.InputBegan:Connect(function(i)
+                if isPtr(i) then
+                    scrolling = true
+                    scrollStart = i.Position
+                    scrollPos = content.Position
+                end
+            end)
+            UserInputService.InputChanged:Connect(function(i)
+                if not scrolling then return end
+                if isMove(i) then
+                    local d = i.Position - scrollStart
+                    content.Position = UDim2.fromOffset(0, scrollPos.Y.Offset + d.Y)
+                    clampScroll()
+                end
+            end)
+            UserInputService.InputEnded:Connect(function(i)
+                if isPtr(i) then scrolling = false end
+            end)
 
             local function staggerPage()
                 for i, g in ipairs(page._groups) do
@@ -731,6 +797,8 @@ function Library:CreateWindow(cfg)
                 end
             end
 
+            page._groups = {}
+
             function Sub:Select()
                 closePopup()
                 for _, s in ipairs(Tab.Subtabs) do
@@ -740,6 +808,8 @@ function Library:CreateWindow(cfg)
                 end
                 Tab.Current = Sub
                 page.Visible = true
+                content.Position = UDim2.fromOffset(0, 0)
+                refreshSize()
                 Tween(sb, .3, { BackgroundTransparency = 0.2 })
                 sb.TextColor3 = Theme.Text
                 animatePage()
@@ -752,9 +822,10 @@ function Library:CreateWindow(cfg)
 
             function Sub:AddGroup(gname, gicon, side, height)
                 local col = (side == "Right") and Sub.Right or Sub.Left
-                local G = { _rows = {} }
+                local G = { _rows = {}, _h = 0 }
+                local baseH = height or 60
                 local holder = New("Frame", {
-                    Size = UDim2.fromOffset(241, height or 404), BackgroundTransparency = 1,
+                    Size = UDim2.fromOffset(241, baseH), BackgroundTransparency = 1,
                     LayoutOrder = #col:GetChildren(), Parent = col,
                 })
                 local tx = 12
@@ -767,10 +838,9 @@ function Library:CreateWindow(cfg)
                     Size = UDim2.new(1, 0, 1, -20), Position = UDim2.fromOffset(0, 20),
                     BackgroundColor3 = Theme.GroupBoxBg, BorderSizePixel = 0, Parent = holder,
                 }, { Corner(6), Stroke() })
-                local list = New("ScrollingFrame", {
-                    Size = UDim2.new(1, -24, 1, -1), Position = UDim2.fromOffset(12, 1),
-                    BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 0,
-                    CanvasSize = UDim2.new(0, 0, 0, 1200), Parent = box,
+                local list = New("Frame", {
+                    Size = UDim2.new(1, -24, 0, 20), Position = UDim2.fromOffset(12, 1),
+                    BackgroundTransparency = 1, Parent = box,
                 }, {
                     New("UIListLayout", { Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder }),
                     New("UIPadding", { PaddingTop = UDim.new(0, 10), PaddingBottom = UDim.new(0, 10) }),
@@ -778,11 +848,22 @@ function Library:CreateWindow(cfg)
                 G._pad = list:FindFirstChildOfClass("UIPadding")
                 table.insert(page._groups, G)
 
+                local function applyHeight()
+                    local want = G._h + 50
+                    if want > holder.Size.Y.Offset then
+                        holder.Size = UDim2.fromOffset(241, want)
+                    end
+                    list.Size = UDim2.new(1, -24, 0, G._h + 20)
+                    refreshSize()
+                end
+
                 local n = 0
                 local function row(h)
                     n += 1
+                    G._h += h + 10
                     local r = New("Frame", { Size = UDim2.new(1, 0, 0, h), BackgroundTransparency = 1, LayoutOrder = n, Parent = list })
                     table.insert(G._rows, r)
+                    applyHeight()
                     return r
                 end
                 local function flag(f, v)
@@ -790,6 +871,7 @@ function Library:CreateWindow(cfg)
                 end
                 G.List = list
                 G.Row = row
+                applyHeight()
 
                 function G:AddCheckbox(o)
                     if type(o) == "string" then o = { Name = o } end
@@ -922,11 +1004,10 @@ function Library:CreateWindow(cfg)
                     Label({ Text = "v", TextSize = 9, TextXAlignment = Enum.TextXAlignment.Center,
                         Size = UDim2.fromOffset(14, 20), Position = UDim2.new(1, -17, 0, 0), Parent = box })
 
-                    local popup = New("ScrollingFrame", {
+                    local popup = New("Frame", {
                         Visible = false, ZIndex = 50, Size = UDim2.fromOffset(130, 0),
-                        BackgroundColor3 = Theme.FrameInactive, BackgroundTransparency = 0.1, BorderSizePixel = 0,
-                        ScrollBarThickness = 2, ScrollBarImageColor3 = Theme.Accent,
-                        CanvasSize = UDim2.new(0, 0, 0, 400), Parent = gui,
+                        BackgroundColor3 = Theme.FrameInactive, BackgroundTransparency = 0.1,
+                        BorderSizePixel = 0, Parent = gui,
                     }, { Corner(3), Stroke(), New("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder }) })
 
                     local obj = {}
@@ -1278,6 +1359,8 @@ function Library:CreateWindow(cfg)
                         BackgroundTransparency = 1, LayoutOrder = n, Parent = list,
                     })
                     table.insert(G._rows, r)
+                    G._h += 46
+                    applyHeight()
                     return Label({
                         Text = text, TextWrapped = true, TextColor3 = color or Theme.TextDisabled,
                         Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y,
@@ -1303,48 +1386,6 @@ function Library:CreateWindow(cfg)
         if not Window.CurrentTab then Tab:Select() end
         return Tab
     end
-
-    -- medidor de canvas: ajusta el alto al contenido real de cada lista
-    task.spawn(function()
-        while gui.Parent do
-            task.wait(0.4)
-            for _, t in ipairs(Window.Tabs) do
-                for _, s in ipairs(t.Subtabs) do
-                    if s.Page.Visible then
-                        for _, col in ipairs(s.Page:GetChildren()) do
-                            if col:IsA("ScrollingFrame") then
-                                local lay = col:FindFirstChildOfClass("UIListLayout")
-                                if lay then
-                                    local h = lay.AbsoluteContentSize.Y + 30
-                                    if h > col.CanvasSize.Y.Offset then
-                                        col.CanvasSize = UDim2.new(0, 0, 0, h)
-                                    end
-                                end
-                                for _, holder in ipairs(col:GetChildren()) do
-                                    if holder:IsA("Frame") then
-                                        for _, box in ipairs(holder:GetChildren()) do
-                                            if box:IsA("Frame") then
-                                                local list = box:FindFirstChildOfClass("ScrollingFrame")
-                                                if list then
-                                                    local l2 = list:FindFirstChildOfClass("UIListLayout")
-                                                    if l2 then
-                                                        local h2 = l2.AbsoluteContentSize.Y + 30
-                                                        if h2 > list.CanvasSize.Y.Offset then
-                                                            list.CanvasSize = UDim2.new(0, 0, 0, h2)
-                                                        end
-                                                    end
-                                                end
-                                            end
-                                        end
-                                    end
-                                end
-                            end
-                        end
-                    end
-                end
-            end
-        end
-    end)
 
     function Window:Destroy()
         blur:Destroy()
@@ -2143,6 +2184,7 @@ local function rebuildTeams()
     for _, ch in ipairs(gTeam.List:GetChildren()) do
         if ch:IsA("Frame") then ch:Destroy() end
     end
+    gTeam._h = 0
     initTeams()
     local list = teamNames()
     if #list == 0 then
@@ -2159,6 +2201,7 @@ local function rebuildTeams()
             end,
         })
     end
+    if SubHB.Refresh then SubHB.Refresh() end
 end
 
 gTeam:AddButton({ Name = "Recargar equipos", Callback = function()
@@ -2368,7 +2411,7 @@ local SubInfo = TabInfo:AddSubtab("Info")
 local gCredit = SubInfo:AddGroup("Creador", Icons.crown, "Left", 120)
 gCredit:AddLabel("script made by: xionyx_12", Theme.Accent)
 gCredit:AddLabel("(en tiktok / on tiktok)")
-gCredit:AddLabel("Prison Life · v28")
+gCredit:AddLabel("Prison Life · v29")
 
 local gKeys = SubInfo:AddGroup("Teclas", Icons.code, "Left", 110)
 gKeys:AddLabel("Insert: abrir / cerrar menú")
@@ -2379,7 +2422,7 @@ local gHelp = SubInfo:AddGroup("Cómo se usa", Icons.feather, "Left", 240)
 gHelp:AddParagraph("HITBOX: activá el expander y elegí los equipos donde querés que aplique.")
 gHelp:AddParagraph("ESP: activalo, elegí un preset y ajustá en Datos y Caja.")
 gHelp:AddParagraph("El botón flotante abre y cierra el menú, y se puede arrastrar.")
-gHelp:AddParagraph("Utilidades te lleva al punto de escape o a un jugador.")
+gHelp:AddParagraph("Para bajar en la página, arrastrá el dedo sobre el contenido.")
 
 local gNote = SubInfo:AddGroup("Notas", Icons.ad, "Right", 240)
 gNote:AddParagraph("A los presos tranquilos no les entra daño aunque la caja los marque: es del juego, no del script.")
