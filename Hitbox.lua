@@ -4,6 +4,8 @@
     script made by: xionyx_12 (en tiktok / on tiktok)
 ]]
 
+print("[HB] cargando script")
+
 local Players    = game:GetService("Players")
 local Teams      = game:GetService("Teams")
 local RunService = game:GetService("RunService")
@@ -259,7 +261,6 @@ function Library:CreateWindow(cfg)
 
     local blur = New("BlurEffect", { Size = 0, Name = "NeverloseBlur", Parent = Lighting })
 
-    -- Frame, NO CanvasGroup: el CanvasGroup + UIScale deja el contenido en negro
     local main = New("Frame", {
         Name = "Main",
         Size = UDim2.fromOffset(690, 500),
@@ -272,13 +273,17 @@ function Library:CreateWindow(cfg)
 
     local uiScale = New("UIScale", { Parent = main })
     local fitScale = 1
+
     local function fit()
         local cam = workspace.CurrentCamera
         local vp = cam and cam.ViewportSize or Vector2.new(1280, 720)
         local s = math.min(vp.X / 740, vp.Y / 560)
         fitScale = math.clamp(s, 0.40, 1)
-        if main.Visible then uiScale.Scale = fitScale end
+        if main.Visible then
+            uiScale.Scale = fitScale
+        end
     end
+
     fit()
     if workspace.CurrentCamera then
         workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(fit)
@@ -326,6 +331,7 @@ function Library:CreateWindow(cfg)
         NumberSequenceKeypoint.new(0.5, 0),
         NumberSequenceKeypoint.new(1, 1),
     }) }) })
+
     task.spawn(function()
         while gui.Parent do
             task.wait(4.5)
@@ -358,7 +364,10 @@ function Library:CreateWindow(cfg)
         BackgroundTransparency = 1, Parent = main,
     }, { New("UIListLayout", { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }) })
     local order = 0
-    local function nextOrder() order += 1 return order end
+    local function nextOrder()
+        order += 1
+        return order
+    end
 
     local saveBtn = New("TextButton", {
         Size = UDim2.fromOffset(100, 25), Position = UDim2.fromOffset(190, 20),
@@ -366,9 +375,19 @@ function Library:CreateWindow(cfg)
     }, { Corner(4), Stroke() })
     local saveIcon = Icon(Icons.save, 12, Theme.TextDisabled, { Position = UDim2.fromOffset(24, 6), Parent = saveBtn })
     local saveTxt = Label({ Text = "Save", TextColor3 = Theme.TextDisabled, Size = UDim2.fromOffset(50, 25), Position = UDim2.fromOffset(42, 0), Parent = saveBtn })
-    saveBtn.MouseEnter:Connect(function() Tween(saveBtn, .15, { BackgroundColor3 = Theme.ButtonHovered }); saveTxt.TextColor3 = Theme.Text; saveIcon.ImageColor3 = Theme.Text end)
-    saveBtn.MouseLeave:Connect(function() Tween(saveBtn, .15, { BackgroundColor3 = Theme.Button }); saveTxt.TextColor3 = Theme.TextDisabled; saveIcon.ImageColor3 = Theme.TextDisabled end)
-    saveBtn.MouseButton1Click:Connect(function() if cfg.OnSave then cfg.OnSave(Library.Flags) end end)
+    saveBtn.MouseEnter:Connect(function()
+        Tween(saveBtn, .15, { BackgroundColor3 = Theme.ButtonHovered })
+        saveTxt.TextColor3 = Theme.Text
+        saveIcon.ImageColor3 = Theme.Text
+    end)
+    saveBtn.MouseLeave:Connect(function()
+        Tween(saveBtn, .15, { BackgroundColor3 = Theme.Button })
+        saveTxt.TextColor3 = Theme.TextDisabled
+        saveIcon.ImageColor3 = Theme.TextDisabled
+    end)
+    saveBtn.MouseButton1Click:Connect(function()
+        if cfg.OnSave then cfg.OnSave(Library.Flags) end
+    end)
 
     local closeBtn = New("TextButton", {
         Size = UDim2.fromOffset(24, 24), Position = UDim2.new(1, -34, 0, 18),
@@ -425,7 +444,7 @@ function Library:CreateWindow(cfg)
             Parent = notifHolder,
         }, { Corner(6), Stroke(color or Theme.Accent, 0.4) })
 
-        local bar = New("Frame", {
+        New("Frame", {
             Size = UDim2.fromOffset(3, 34),
             BackgroundColor3 = color or Theme.Accent,
             BorderSizePixel = 0,
@@ -481,63 +500,88 @@ function Library:CreateWindow(cfg)
         end
     end)
 
+    --==================== ABRIR / CERRAR ====================
+    local visToken = 0
+
+    local function openWindow()
+        visToken += 1
+        local vp = workspace.CurrentCamera.ViewportSize
+        local fx = fab.AbsolutePosition.X + fab.AbsoluteSize.X / 2
+        local fy = fab.AbsolutePosition.Y + fab.AbsoluteSize.Y / 2
+        fab.Visible = false
+        main.Visible = true
+        main.Position = UDim2.new(0.5, fx - vp.X / 2, 0.5, fy - vp.Y / 2)
+        uiScale.Scale = fitScale * 0.75
+        Tween(main, 0.5, { Position = UDim2.fromScale(0.5, 0.5) }, Enum.EasingStyle.Back)
+        Tween(uiScale, 0.5, { Scale = fitScale }, Enum.EasingStyle.Back)
+        Tween(blur, 0.4, { Size = cfg.Blur or 12 })
+        animatePage()
+        task.delay(0.55, function()
+            uiScale.Scale = fitScale
+        end)
+    end
+
+    local function closeWindow()
+        visToken += 1
+        local myToken = visToken
+        local vp = workspace.CurrentCamera.ViewportSize
+        local fx = fab.AbsolutePosition.X + fab.AbsoluteSize.X / 2
+        local fy = fab.AbsolutePosition.Y + fab.AbsoluteSize.Y / 2
+        Tween(main, 0.32, { Position = UDim2.new(0.5, fx - vp.X / 2, 0.5, fy - vp.Y / 2) }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+        Tween(uiScale, 0.32, { Scale = fitScale * 0.6 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+        Tween(blur, 0.3, { Size = 0 })
+        task.delay(0.3, function()
+            if visToken ~= myToken then return end
+            main.Visible = false
+            uiScale.Scale = fitScale
+            fab.Visible = true
+            fab.Size = UDim2.fromOffset(20, 20)
+            Pop(fab, 0.35, { Size = UDim2.fromOffset(46, 46) })
+        end)
+    end
+
     local function setVisible(v)
         if main.Visible == v then return end
         closePopup()
-        local vp = workspace.CurrentCamera.ViewportSize
-
         if v then
-            local fx = fab.AbsolutePosition.X + fab.AbsoluteSize.X / 2
-            local fy = fab.AbsolutePosition.Y + fab.AbsoluteSize.Y / 2
-            fab.Visible = false
-            main.Visible = true
-            uiScale.Scale = fitScale * 0.75
-            main.Position = UDim2.new(0.5, fx - vp.X / 2, 0.5, fy - vp.Y / 2)
-            Tween(main, .5, { Position = UDim2.fromScale(.5, .5) }, Enum.EasingStyle.Back)
-            Tween(uiScale, .5, { Scale = fitScale }, Enum.EasingStyle.Back)
-            task.delay(.55, function()
-                if main.Visible then uiScale.Scale = fitScale end
-            end)
-            Tween(blur, .4, { Size = cfg.Blur or 12 })
-            animatePage()
+            openWindow()
         else
-            local fx = fab.AbsolutePosition.X + fab.AbsoluteSize.X / 2
-            local fy = fab.AbsolutePosition.Y + fab.AbsoluteSize.Y / 2
-            Tween(main, .32, { Position = UDim2.new(0.5, fx - vp.X / 2, 0.5, fy - vp.Y / 2) }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
-            Tween(uiScale, .32, { Scale = fitScale * 0.6 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
-            Tween(blur, .3, { Size = 0 })
-            task.delay(.3, function()
-                if main.Visible then
-                    uiScale.Scale = fitScale
-                    return
-                end
-                main.Visible = false
-                uiScale.Scale = fitScale
-                fab.Visible = true
-                fab.Size = UDim2.fromOffset(20, 20)
-                Pop(fab, .35, { Size = UDim2.fromOffset(46, 46) })
-            end)
+            closeWindow()
         end
     end
     Window.SetVisible = setVisible
-    closeBtn.MouseButton1Click:Connect(function() setVisible(false) end)
+
+    closeBtn.MouseButton1Click:Connect(function()
+        setVisible(false)
+    end)
 
     do
-        local fdrag, fstart, fpos, moved = false, nil, nil, 0
+        local fdrag = false
+        local fstart = nil
+        local fpos = nil
+        local moved = 0
+
         fab.InputBegan:Connect(function(i)
             if isPtr(i) then
-                fdrag, moved, fstart, fpos = true, 0, i.Position, fab.Position
+                fdrag = true
+                moved = 0
+                fstart = i.Position
+                fpos = fab.Position
             end
         end)
+
         UserInputService.InputChanged:Connect(function(i)
-            if fdrag and isMove(i) then
+            if not fdrag then return end
+            if isMove(i) then
                 local d = i.Position - fstart
-                moved = math.max(moved, d.Magnitude)
+                if d.Magnitude > moved then moved = d.Magnitude end
                 fab.Position = UDim2.new(fpos.X.Scale, fpos.X.Offset + d.X, fpos.Y.Scale, fpos.Y.Offset + d.Y)
             end
         end)
+
         UserInputService.InputEnded:Connect(function(i)
-            if not isPtr(i) or not fdrag then return end
+            if not isPtr(i) then return end
+            if not fdrag then return end
             fdrag = false
             if moved < 10 then
                 Ripple(fab, Theme.Accent)
@@ -549,16 +593,25 @@ function Library:CreateWindow(cfg)
     end
 
     do
-        local dragging, dragStart, startPos
+        local dragging = false
+        local dragStart = nil
+        local startPos = nil
         local dragArea = New("Frame", { Size = UDim2.fromOffset(170, 60), BackgroundTransparency = 1, Parent = main })
+
         local function begin(input)
             if isPtr(input) then
-                dragging, dragStart, startPos = true, input.Position, main.Position
-                input.Changed:Connect(function() if input.UserInputState == Enum.UserInputState.End then dragging = false end)
+                dragging = true
+                dragStart = input.Position
+                startPos = main.Position
+                input.Changed:Connect(function()
+                    if input.UserInputState == Enum.UserInputState.End then dragging = false end
+                end)
             end
         end
+
         dragArea.InputBegan:Connect(begin)
         topbar.InputBegan:Connect(begin)
+
         UserInputService.InputChanged:Connect(function(input)
             if dragging and isMove(input) then
                 local d = input.Position - dragStart
@@ -601,12 +654,16 @@ function Library:CreateWindow(cfg)
             Size = UDim2.fromScale(1, 1), BackgroundColor3 = Theme.Button, Visible = false, Parent = subHolder,
         }, { Corner(4), Stroke(), New("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, SortOrder = Enum.SortOrder.LayoutOrder }) })
 
-        Tab.Button, Tab.SubBar, Tab.Marker = btn, subBar, marker
+        Tab.Button = btn
+        Tab.SubBar = subBar
+        Tab.Marker = marker
 
         local function layoutSubs()
             local n = #Tab.Subtabs
             subBar.Visible = n > 0 and Window.CurrentTab == Tab
-            for _, s in ipairs(Tab.Subtabs) do s.Button.Size = UDim2.new(1 / math.max(n, 1), 0, 1, 0) end
+            for _, s in ipairs(Tab.Subtabs) do
+                s.Button.Size = UDim2.new(1 / math.max(n, 1), 0, 1, 0)
+            end
         end
 
         function Tab:Select()
@@ -616,16 +673,25 @@ function Library:CreateWindow(cfg)
                 Tween(t.Button, .3, { BackgroundTransparency = 1 })
                 Tween(t.Marker, .2, { Size = UDim2.fromOffset(3, 0) })
                 t.SubBar.Visible = false
-                for _, s in ipairs(t.Subtabs) do s.Page.Visible = false end
+                for _, s in ipairs(t.Subtabs) do
+                    s.Page.Visible = false
+                end
             end
             Window.CurrentTab = Tab
             Tween(btn, .3, { BackgroundTransparency = 0.5 })
             Tween(marker, .25, { Size = UDim2.fromOffset(3, 16) })
             layoutSubs()
-            if Tab.Current then Tab.Current.Page.Visible = true elseif Tab.Subtabs[1] then Tab.Subtabs[1]:Select() end
+            if Tab.Current then
+                Tab.Current.Page.Visible = true
+            elseif Tab.Subtabs[1] then
+                Tab.Subtabs[1]:Select()
+            end
             animatePage()
         end
-        btn.MouseButton1Click:Connect(function() Tab:Select() end)
+
+        btn.MouseButton1Click:Connect(function()
+            Tab:Select()
+        end)
 
         function Tab:AddSubtab(sname)
             local Sub = {}
@@ -637,6 +703,7 @@ function Library:CreateWindow(cfg)
 
             local page = New("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Visible = false, Parent = fade })
             page._groups = {}
+
             local function column(x)
                 return New("ScrollingFrame", {
                     Size = UDim2.fromOffset(241, 404), Position = UDim2.fromOffset(x, 0),
@@ -644,8 +711,11 @@ function Library:CreateWindow(cfg)
                     CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, Parent = page,
                 }, { New("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }) })
             end
-            Sub.Left, Sub.Right = column(0), column(249)
-            Sub.Button, Sub.Page = sb, page
+
+            Sub.Left = column(0)
+            Sub.Right = column(249)
+            Sub.Button = sb
+            Sub.Page = page
 
             local function staggerPage()
                 for i, g in ipairs(page._groups) do
@@ -673,7 +743,10 @@ function Library:CreateWindow(cfg)
                 animatePage()
                 staggerPage()
             end
-            sb.MouseButton1Click:Connect(function() Sub:Select() end)
+
+            sb.MouseButton1Click:Connect(function()
+                Sub:Select()
+            end)
 
             function Sub:AddGroup(gname, gicon, side, height)
                 local col = (side == "Right") and Sub.Right or Sub.Left
@@ -700,8 +773,7 @@ function Library:CreateWindow(cfg)
                     New("UIListLayout", { Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder }),
                     New("UIPadding", { PaddingTop = UDim.new(0, 10), PaddingBottom = UDim.new(0, 10) }),
                 })
-                local pad = list:FindFirstChildOfClass("UIPadding")
-                G._pad = pad
+                G._pad = list:FindFirstChildOfClass("UIPadding")
                 table.insert(page._groups, G)
 
                 local n = 0
@@ -711,11 +783,14 @@ function Library:CreateWindow(cfg)
                     table.insert(G._rows, r)
                     return r
                 end
-                local function flag(f, v) if f then Library.Flags[f] = v end end
-                G.List, G.Row = list, row
+                local function flag(f, v)
+                    if f then Library.Flags[f] = v end
+                end
+                G.List = list
+                G.Row = row
 
                 function G:AddCheckbox(o)
-                    o = type(o) == "string" and { Name = o } or o
+                    if type(o) == "string" then o = { Name = o } end
                     local state = o.Default or false
                     local r = row(17)
                     local lbl = Label({ Text = o.Name, Size = UDim2.new(1, -40, 1, 0), TextColor3 = state and Theme.Text or Theme.TextDisabled, Parent = r })
@@ -728,6 +803,7 @@ function Library:CreateWindow(cfg)
                         Position = UDim2.new(0, 8, 0.5, 0), BackgroundColor3 = Theme.TextDisabled, Parent = sw,
                     }, { Corner(7) })
                     local obj = {}
+
                     function obj:Set(v)
                         state = v
                         Tween(sw, .25, { BackgroundColor3 = v and Theme.FrameActive or Theme.FrameInactive })
@@ -736,15 +812,27 @@ function Library:CreateWindow(cfg)
                         flag(o.Flag, v)
                         if o.Callback then task.spawn(o.Callback, v) end
                     end
-                    function obj:Get() return state end
-                    sw.MouseButton1Click:Connect(function() obj:Set(not state) end)
-                    if state then sw.BackgroundColor3 = Theme.FrameActive; knob.Position = UDim2.new(0, 22, 0.5, 0); knob.BackgroundColor3 = Theme.Accent end
+
+                    function obj:Get()
+                        return state
+                    end
+
+                    sw.MouseButton1Click:Connect(function()
+                        obj:Set(not state)
+                    end)
+
+                    if state then
+                        sw.BackgroundColor3 = Theme.FrameActive
+                        knob.Position = UDim2.new(0, 22, 0.5, 0)
+                        knob.BackgroundColor3 = Theme.Accent
+                    end
                     flag(o.Flag, state)
                     return obj
                 end
 
                 function G:AddSlider(o)
-                    local min, max = o.Min or 0, o.Max or 100
+                    local min = o.Min or 0
+                    local max = o.Max or 100
                     local val = math.clamp(o.Default or min, min, max)
                     local suffix = o.Suffix or ""
                     local r = row(16)
@@ -764,12 +852,18 @@ function Library:CreateWindow(cfg)
                     }, { Corner(4), Stroke() })
                     local vt = Label({ Text = "", TextSize = 12, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1), Parent = box })
                     local obj = {}
+
                     function obj:Set(v, instant)
                         v = math.clamp(v, min, max)
-                        if not o.Decimals then v = math.floor(v + 0.5) else v = math.floor(v * 10 ^ o.Decimals + .5) / 10 ^ o.Decimals end
+                        if o.Decimals then
+                            v = math.floor(v * 10 ^ o.Decimals + .5) / 10 ^ o.Decimals
+                        else
+                            v = math.floor(v + 0.5)
+                        end
                         val = v
                         local p = (v - min) / (max - min)
-                        local t = instant and 0 or .12
+                        local t = .12
+                        if instant then t = 0 end
                         Tween(fill, t, { Size = UDim2.new(p, 0, 1, 0) })
                         Tween(grab, t, { Position = UDim2.new(p, -2, 0.5, 0) })
                         if not instant then
@@ -784,14 +878,29 @@ function Library:CreateWindow(cfg)
                         flag(o.Flag, v)
                         if o.Callback then task.spawn(o.Callback, v) end
                     end
-                    function obj:Get() return val end
+
+                    function obj:Get()
+                        return val
+                    end
+
                     local sliding = false
-                    local function update(x) obj:Set(min + (max - min) * math.clamp((x - bar.AbsolutePosition.X) / bar.AbsoluteSize.X, 0, 1)) end
-                    bar.InputBegan:Connect(function(i) if isPtr(i) then sliding = true; update(i.Position.X) end end)
-                    UserInputService.InputEnded:Connect(function(i) if isPtr(i) then sliding = false end end)
+                    local function update(x)
+                        obj:Set(min + (max - min) * math.clamp((x - bar.AbsolutePosition.X) / bar.AbsoluteSize.X, 0, 1))
+                    end
+
+                    bar.InputBegan:Connect(function(i)
+                        if isPtr(i) then
+                            sliding = true
+                            update(i.Position.X)
+                        end
+                    end)
+                    UserInputService.InputEnded:Connect(function(i)
+                        if isPtr(i) then sliding = false end
+                    end)
                     UserInputService.InputChanged:Connect(function(i)
                         if sliding and isMove(i) then update(i.Position.X) end
                     end)
+
                     obj:Set(val, true)
                     return obj
                 end
@@ -808,7 +917,7 @@ function Library:CreateWindow(cfg)
                     }, { Corner(3), Stroke() })
                     local pv = Label({ Text = tostring(sel or ""), TextColor3 = Theme.TextDisabled, ClipsDescendants = true,
                         Size = UDim2.new(1, -24, 1, 0), Position = UDim2.fromOffset(4, 0), Parent = box })
-                    Label({ Text = "▼", TextSize = 9, TextXAlignment = Enum.TextXAlignment.Center,
+                    Label({ Text = "v", TextSize = 9, TextXAlignment = Enum.TextXAlignment.Center,
                         Size = UDim2.fromOffset(14, 20), Position = UDim2.new(1, -17, 0, 0), Parent = box })
 
                     local popup = New("ScrollingFrame", {
@@ -817,9 +926,14 @@ function Library:CreateWindow(cfg)
                         ScrollBarThickness = 2, ScrollBarImageColor3 = Theme.Accent,
                         CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, Parent = gui,
                     }, { Corner(3), Stroke(), New("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder }) })
-                    local obj, open = {}, false
+
+                    local obj = {}
+                    local open = false
+
                     local function build()
-                        for _, c in ipairs(popup:GetChildren()) do if c:IsA("TextButton") then c:Destroy() end end
+                        for _, c in ipairs(popup:GetChildren()) do
+                            if c:IsA("TextButton") then c:Destroy() end
+                        end
                         for i, it in ipairs(items) do
                             local b = New("TextButton", {
                                 Size = UDim2.new(1, 0, 0, 20), BackgroundColor3 = Theme.FrameActive,
@@ -828,15 +942,26 @@ function Library:CreateWindow(cfg)
                                 TextColor3 = (it == sel) and Theme.Text or Theme.TextDisabled,
                                 TextXAlignment = Enum.TextXAlignment.Left, LayoutOrder = i, Parent = popup,
                             })
-                            b.MouseEnter:Connect(function() if it ~= sel then b.TextColor3 = Theme.Text end end)
-                            b.MouseLeave:Connect(function() if it ~= sel then b.TextColor3 = Theme.TextDisabled end end)
-                            b.MouseButton1Click:Connect(function() obj:Set(it); obj:Close() end)
+                            b.MouseEnter:Connect(function()
+                                if it ~= sel then b.TextColor3 = Theme.Text end
+                            end)
+                            b.MouseLeave:Connect(function()
+                                if it ~= sel then b.TextColor3 = Theme.TextDisabled end
+                            end)
+                            b.MouseButton1Click:Connect(function()
+                                obj:Set(it)
+                                obj:Close()
+                            end)
                         end
                     end
+
                     function obj:Close()
                         open = false
-                        Tween(popup, .15, { Size = UDim2.fromOffset(130, 0) }).Completed:Connect(function() if not open then popup.Visible = false end end)
+                        Tween(popup, .15, { Size = UDim2.fromOffset(130, 0) }).Completed:Connect(function()
+                            if not open then popup.Visible = false end
+                        end)
                     end
+
                     function obj:Open()
                         openPopup(function() obj:Close() end)
                         open = true
@@ -851,28 +976,48 @@ function Library:CreateWindow(cfg)
                         popup.Visible = true
                         Pop(popup, .22, { Size = UDim2.fromOffset(130, h) })
                     end
+
                     function obj:Set(v)
-                        sel = v; pv.Text = tostring(v)
+                        sel = v
+                        pv.Text = tostring(v)
                         flag(o.Flag, v)
                         if o.Callback then task.spawn(o.Callback, v) end
                     end
-                    function obj:Refresh(newItems) items = newItems; if open then build() end end
-                    function obj:Get() return sel end
-                    box.MouseEnter:Connect(function() Tween(box, .2, { BackgroundColor3 = Theme.FrameInactive:Lerp(Theme.FrameActive, .5) }) end)
-                    box.MouseLeave:Connect(function() Tween(box, .2, { BackgroundColor3 = Theme.FrameInactive }) end)
+
+                    function obj:Refresh(newItems)
+                        items = newItems
+                        if open then build() end
+                    end
+
+                    function obj:Get()
+                        return sel
+                    end
+
+                    box.MouseEnter:Connect(function()
+                        Tween(box, .2, { BackgroundColor3 = Theme.FrameInactive:Lerp(Theme.FrameActive, .5) })
+                    end)
+                    box.MouseLeave:Connect(function()
+                        Tween(box, .2, { BackgroundColor3 = Theme.FrameInactive })
+                    end)
+
                     UserInputService.InputBegan:Connect(function(i)
                         if i.UserInputType ~= Enum.UserInputType.MouseButton1
                             and i.UserInputType ~= Enum.UserInputType.Touch then return end
                         if not isShown(box) then return end
                         local m = i.Position
                         if inRect(m, box.AbsolutePosition, box.AbsoluteSize) then
-                            if open then obj:Close() else obj:Open() end
+                            if open then
+                                obj:Close()
+                            else
+                                obj:Open()
+                            end
                             return
                         end
                         if open and not inRect(m, popup.AbsolutePosition, popup.AbsoluteSize) then
                             obj:Close()
                         end
                     end)
+
                     flag(o.Flag, sel)
                     return obj
                 end
@@ -897,7 +1042,10 @@ function Library:CreateWindow(cfg)
                         if o.Callback then task.spawn(o.Callback, tb.Text, enter) end
                     end)
                     flag(o.Flag, tb.Text)
-                    return { Set = function(_, v) tb.Text = v; flag(o.Flag, v) end, Get = function() return tb.Text end }
+                    return {
+                        Set = function(_, v) tb.Text = v; flag(o.Flag, v) end,
+                        Get = function() return tb.Text end,
+                    }
                 end
 
                 function G:AddColorPicker(o)
@@ -929,10 +1077,14 @@ function Library:CreateWindow(cfg)
                         ZIndex = 61, Size = UDim2.fromOffset(164, 8), Position = UDim2.fromOffset(8, 178),
                         BackgroundColor3 = Color3.new(1, 1, 1), AutoButtonColor = false, Image = "", Parent = pop,
                     }, { Corner(4), New("UIGradient", { Color = ColorSequence.new({
-                        ColorSequenceKeypoint.new(0, Color3.fromHSV(0, 1, 1)), ColorSequenceKeypoint.new(1 / 6, Color3.fromHSV(1 / 6, 1, 1)),
-                        ColorSequenceKeypoint.new(2 / 6, Color3.fromHSV(2 / 6, 1, 1)), ColorSequenceKeypoint.new(3 / 6, Color3.fromHSV(3 / 6, 1, 1)),
-                        ColorSequenceKeypoint.new(4 / 6, Color3.fromHSV(4 / 6, 1, 1)), ColorSequenceKeypoint.new(5 / 6, Color3.fromHSV(5 / 6, 1, 1)),
-                        ColorSequenceKeypoint.new(1, Color3.fromHSV(1, 1, 1)) }) }) })
+                        ColorSequenceKeypoint.new(0, Color3.fromHSV(0, 1, 1)),
+                        ColorSequenceKeypoint.new(1 / 6, Color3.fromHSV(1 / 6, 1, 1)),
+                        ColorSequenceKeypoint.new(2 / 6, Color3.fromHSV(2 / 6, 1, 1)),
+                        ColorSequenceKeypoint.new(3 / 6, Color3.fromHSV(3 / 6, 1, 1)),
+                        ColorSequenceKeypoint.new(4 / 6, Color3.fromHSV(4 / 6, 1, 1)),
+                        ColorSequenceKeypoint.new(5 / 6, Color3.fromHSV(5 / 6, 1, 1)),
+                        ColorSequenceKeypoint.new(1, Color3.fromHSV(1, 1, 1)),
+                    }) }) })
                     local hueKnob = New("Frame", { ZIndex = 62, Size = UDim2.fromOffset(12, 12), AnchorPoint = Vector2.new(.5, .5),
                         Position = UDim2.new(h, 0, .5, 0), BackgroundColor3 = Color3.fromHSV(h, 1, 1), Parent = hue }, { Corner(6) })
 
@@ -944,20 +1096,33 @@ function Library:CreateWindow(cfg)
                         Position = UDim2.new(alpha, 0, .5, 0), BackgroundColor3 = Color3.fromHSV(h, s, v), Parent = abar }, { Corner(6) })
 
                     local obj = {}
+
                     local function refresh()
                         local c = Color3.fromHSV(h, s, v)
                         prev.BackgroundColor3 = c
                         sv.BackgroundColor3 = Color3.fromHSV(h, 1, 1)
                         svKnob.Position = UDim2.fromScale(s, 1 - v)
-                        hueKnob.Position = UDim2.new(h, 0, .5, 0); hueKnob.BackgroundColor3 = Color3.fromHSV(h, 1, 1)
-                        abar.BackgroundColor3 = c; aKnob.Position = UDim2.new(alpha, 0, .5, 0); aKnob.BackgroundColor3 = c
+                        hueKnob.Position = UDim2.new(h, 0, .5, 0)
+                        hueKnob.BackgroundColor3 = Color3.fromHSV(h, 1, 1)
+                        abar.BackgroundColor3 = c
+                        aKnob.Position = UDim2.new(alpha, 0, .5, 0)
+                        aKnob.BackgroundColor3 = c
                         flag(o.Flag, c)
                         if o.Callback then task.spawn(o.Callback, c, alpha) end
                     end
-                    function obj:Set(c, a) h, s, v = c:ToHSV(); alpha = a or alpha; refresh() end
-                    function obj:Get() return Color3.fromHSV(h, s, v), alpha end
 
-                    local mode
+                    function obj:Set(c, a)
+                        h, s, v = c:ToHSV()
+                        if a then alpha = a end
+                        refresh()
+                    end
+
+                    function obj:Get()
+                        return Color3.fromHSV(h, s, v), alpha
+                    end
+
+                    local mode = nil
+
                     local function drag(pos)
                         if mode == "sv" then
                             s = math.clamp((pos.X - sv.AbsolutePosition.X) / sv.AbsoluteSize.X, 0, 1)
@@ -969,13 +1134,27 @@ function Library:CreateWindow(cfg)
                         end
                         refresh()
                     end
-                    for el, m in pairs({ [sv] = "sv", [hue] = "h", [abar] = "a" }) do
-                        el.InputBegan:Connect(function(i) if isPtr(i) then mode = m; drag(i.Position) end end)
-                    end
-                    UserInputService.InputChanged:Connect(function(i) if mode and isMove(i) then drag(i.Position) end end)
-                    UserInputService.InputEnded:Connect(function(i) if isPtr(i) then mode = nil end end)
 
-                    local function closePop() pop.Visible = false end
+                    sv.InputBegan:Connect(function(i)
+                        if isPtr(i) then mode = "sv"; drag(i.Position) end
+                    end)
+                    hue.InputBegan:Connect(function(i)
+                        if isPtr(i) then mode = "h"; drag(i.Position) end
+                    end)
+                    abar.InputBegan:Connect(function(i)
+                        if isPtr(i) then mode = "a"; drag(i.Position) end
+                    end)
+                    UserInputService.InputChanged:Connect(function(i)
+                        if mode and isMove(i) then drag(i.Position) end
+                    end)
+                    UserInputService.InputEnded:Connect(function(i)
+                        if isPtr(i) then mode = nil end
+                    end)
+
+                    local function closePop()
+                        pop.Visible = false
+                    end
+
                     local function openPop()
                         openPopup(closePop)
                         local ap = prev.AbsolutePosition
@@ -994,15 +1173,21 @@ function Library:CreateWindow(cfg)
                             and i.UserInputType ~= Enum.UserInputType.Touch then return end
                         if not isShown(prev) then return end
                         local m = i.Position
-                        local b, bs = prev.AbsolutePosition, prev.AbsoluteSize
+                        local b = prev.AbsolutePosition
+                        local bs = prev.AbsoluteSize
                         if inRect(m, b - Vector2.new(3, 3), bs + Vector2.new(6, 6)) then
-                            if pop.Visible then closePop() else openPop() end
+                            if pop.Visible then
+                                closePop()
+                            else
+                                openPop()
+                            end
                             return
                         end
                         if pop.Visible and not inRect(m, pop.AbsolutePosition, pop.AbsoluteSize) then
                             closePop()
                         end
                     end)
+
                     refresh()
                     return obj
                 end
@@ -1017,15 +1202,21 @@ function Library:CreateWindow(cfg)
                         TextColor3 = Theme.TextDisabled, Parent = r,
                     }, { Corner(3), Stroke() })
                     local listening = false
+
                     b.MouseButton1Click:Connect(function()
                         listening = true
                         b.Text = "..."
                         Tween(b, .15, { BackgroundColor3 = Theme.FrameActive })
                     end)
+
                     UserInputService.InputBegan:Connect(function(i, gp)
                         if listening and i.UserInputType == Enum.UserInputType.Keyboard then
                             listening = false
-                            key = (i.KeyCode ~= Enum.KeyCode.Escape) and i.KeyCode or nil
+                            if i.KeyCode == Enum.KeyCode.Escape then
+                                key = nil
+                            else
+                                key = i.KeyCode
+                            end
                             b.Text = key and key.Name or "None"
                             Tween(b, .2, { BackgroundColor3 = Theme.FrameInactive })
                             flag(o.Flag, key)
@@ -1033,28 +1224,44 @@ function Library:CreateWindow(cfg)
                             task.spawn(o.Callback, key)
                         end
                     end)
+
                     flag(o.Flag, key)
                     return { Get = function() return key end }
                 end
 
                 function G:AddButton(o)
-                    o = type(o) == "string" and { Name = o } or o
+                    if type(o) == "string" then o = { Name = o } end
                     local r = row(25)
                     local b = New("TextButton", {
                         Size = UDim2.fromScale(1, 1), BackgroundColor3 = Theme.Button, AutoButtonColor = false,
                         Text = o.Name, Font = Theme.Font, TextSize = Theme.TextSize, TextColor3 = Theme.TextDisabled, Parent = r,
                     }, { Corner(4), Stroke() })
-                    b.MouseEnter:Connect(function() Tween(b, .15, { BackgroundColor3 = Theme.ButtonHovered }); b.TextColor3 = Theme.Text end)
-                    b.MouseLeave:Connect(function() Tween(b, .15, { BackgroundColor3 = Theme.Button }); b.TextColor3 = Theme.TextDisabled end)
-                    b.MouseButton1Down:Connect(function() Tween(b, .1, { BackgroundColor3 = Theme.ButtonActive }); Ripple(b, Theme.Accent) end)
-                    b.MouseButton1Up:Connect(function() Tween(b, .1, { BackgroundColor3 = Theme.ButtonHovered }) end)
-                    b.MouseButton1Click:Connect(function() if o.Callback then task.spawn(o.Callback) end end)
+                    b.MouseEnter:Connect(function()
+                        Tween(b, .15, { BackgroundColor3 = Theme.ButtonHovered })
+                        b.TextColor3 = Theme.Text
+                    end)
+                    b.MouseLeave:Connect(function()
+                        Tween(b, .15, { BackgroundColor3 = Theme.Button })
+                        b.TextColor3 = Theme.TextDisabled
+                    end)
+                    b.MouseButton1Down:Connect(function()
+                        Tween(b, .1, { BackgroundColor3 = Theme.ButtonActive })
+                        Ripple(b, Theme.Accent)
+                    end)
+                    b.MouseButton1Up:Connect(function()
+                        Tween(b, .1, { BackgroundColor3 = Theme.ButtonHovered })
+                    end)
+                    b.MouseButton1Click:Connect(function()
+                        if o.Callback then task.spawn(o.Callback) end
+                    end)
                     return b
                 end
 
                 function G:AddSeparator()
                     local r = row(1)
-                    r.BackgroundColor3 = Theme.Border; r.BackgroundTransparency = 0.94; r.BorderSizePixel = 0
+                    r.BackgroundColor3 = Theme.Border
+                    r.BackgroundTransparency = 0.94
+                    r.BorderSizePixel = 0
                 end
 
                 function G:AddLabel(text, color)
@@ -1245,7 +1452,7 @@ local function applyToPlayer(plr)
         rec = nil
     end
     if not rec then
-        rec = {part = want, size = want.Size}
+        rec = { part = want, size = want.Size }
         scaled[plr] = rec
     end
 
@@ -1375,7 +1582,11 @@ local function styleESP(o, dist)
     o.highlight.FillColor = base
     o.highlight.OutlineColor = base
     o.highlight.FillTransparency = fillT
-    o.highlight.OutlineTransparency = (ESP.hlOutline or aimed) and math.clamp(1 - fadeA - (aimed and 0.5 or 0), 0, 1) or 1
+    if ESP.hlOutline or aimed then
+        o.highlight.OutlineTransparency = math.clamp(1 - fadeA - (aimed and 0.5 or 0), 0, 1)
+    else
+        o.highlight.OutlineTransparency = 1
+    end
 
     local dotSize = ESP.dotSize
     if ESP.dotPulse then
@@ -1393,7 +1604,11 @@ local function styleESP(o, dist)
     o.arrow.Visible = ESP.showArrow
 
     local teamCol = (o.plr.Team and o.plr.Team.TeamColor.Color) or Color3.new(1, 1, 1)
-    o.team.TextColor3 = ESP.teamColorText and teamCol or colFor(o, "nameColor")
+    if ESP.teamColorText then
+        o.team.TextColor3 = teamCol
+    else
+        o.team.TextColor3 = colFor(o, "nameColor")
+    end
     o.team.TextSize = math.max(ESP.textSize - 4, 8)
     o.team.TextTransparency = 1 - fadeA
     o.team.Visible = ESP.showTeam
@@ -1402,7 +1617,11 @@ local function styleESP(o, dist)
     o.name.TextSize = ESP.textSize
     o.name.TextTransparency = 1 - fadeA
     o.name.TextStrokeTransparency = math.clamp((1 - fadeA) + ESP.textStroke, 0, 1)
-    o.name.BackgroundTransparency = ESP.nameBg and math.clamp(0.55 + (1 - fadeA), 0, 1) or 1
+    if ESP.nameBg then
+        o.name.BackgroundTransparency = math.clamp(0.55 + (1 - fadeA), 0, 1)
+    else
+        o.name.BackgroundTransparency = 1
+    end
     o.name.Visible = ESP.showName
 
     o.dist.TextColor3 = colFor(o, "distColor")
@@ -1431,10 +1650,18 @@ local function styleESP(o, dist)
 
     o.box.Visible = ESP.showBox
     o.box.BackgroundColor3 = base
-    o.box.BackgroundTransparency = ESP.boxFill and math.clamp(ESP.boxFillTransparency + (1 - fadeA) - pulse, 0, 1) or 1
+    if ESP.boxFill then
+        o.box.BackgroundTransparency = math.clamp(ESP.boxFillTransparency + (1 - fadeA) - pulse, 0, 1)
+    else
+        o.box.BackgroundTransparency = 1
+    end
 
     o.stroke.Color = base
-    o.stroke.Thickness = aimed and (ESP.boxThickness + 1) or ESP.boxThickness
+    if aimed then
+        o.stroke.Thickness = ESP.boxThickness + 1
+    else
+        o.stroke.Thickness = ESP.boxThickness
+    end
     o.stroke.Transparency = 1 - fadeA
     o.stroke.Enabled = ESP.showBox and ESP.boxStyle == "Completo"
 
@@ -1443,16 +1670,26 @@ local function styleESP(o, dist)
         f.BackgroundTransparency = 1 - fadeA
         f.Visible = ESP.showBox and ESP.boxStyle == "Esquinas"
     end
+
     for i, f in ipairs(o.corners) do
-        local isH = (i % 2 == 1)
-        if isH then
+        if i % 2 == 1 then
             f.Size = UDim2.new(0, ESP.cornerLen, 0, ESP.boxThickness + 1)
-            f.Position = UDim2.new(i <= 4 and 0 or 1, i <= 4 and 0 or -ESP.cornerLen,
-                i <= 4 and 0 or 1, i <= 4 and 0 or -(ESP.boxThickness + 1))
+            if i <= 4 then
+                f.Position = UDim2.new(0, 0, 0, 0)
+            else
+                f.Position = UDim2.new(1, -ESP.cornerLen, 1, -(ESP.boxThickness + 1))
+            end
         else
             f.Size = UDim2.new(0, ESP.boxThickness + 1, 0, ESP.cornerLen)
-            f.Position = UDim2.new(i == 2 and 0 or 1, i == 2 and 0 or -(ESP.boxThickness + 1),
-                i <= 4 and 0 or 1, i <= 4 and 0 or -ESP.cornerLen)
+            if i == 2 then
+                f.Position = UDim2.new(0, 0, 0, 0)
+            elseif i == 4 then
+                f.Position = UDim2.new(1, -(ESP.boxThickness + 1), 0, 0)
+            elseif i == 6 then
+                f.Position = UDim2.new(0, 0, 1, -ESP.cornerLen)
+            else
+                f.Position = UDim2.new(1, -(ESP.boxThickness + 1), 1, -ESP.cornerLen)
+            end
         end
     end
 
@@ -1466,7 +1703,7 @@ local function newESP(plr)
     local head = c:FindFirstChild("Head")
     if not head then return end
 
-    local o = {plr = plr}
+    local o = { plr = plr }
 
     o.highlight = Instance.new("Highlight")
     o.highlight.Name = "HB_HL"
@@ -1500,20 +1737,8 @@ local function newESP(plr)
     o.stroke = st
 
     o.corners = {}
-    local cornerDefs = {
-        {UDim2.new(0, 0, 0, 0), UDim2.new(0, 12, 0, 2)},
-        {UDim2.new(0, 0, 0, 0), UDim2.new(0, 2, 0, 12)},
-        {UDim2.new(1, -12, 0, 0), UDim2.new(0, 12, 0, 2)},
-        {UDim2.new(1, -2, 0, 0), UDim2.new(0, 2, 0, 12)},
-        {UDim2.new(0, 0, 1, -2), UDim2.new(0, 12, 0, 2)},
-        {UDim2.new(0, 0, 1, -12), UDim2.new(0, 2, 0, 12)},
-        {UDim2.new(1, -12, 1, -2), UDim2.new(0, 12, 0, 2)},
-        {UDim2.new(1, -2, 1, -12), UDim2.new(0, 2, 0, 12)},
-    }
-    for i, d in ipairs(cornerDefs) do
+    for i = 1, 8 do
         local f = Instance.new("Frame")
-        f.Position = d[1]
-        f.Size = d[2]
         f.BackgroundColor3 = Color3.new(1, 1, 1)
         f.BorderSizePixel = 0
         f.ZIndex = 2
@@ -1529,7 +1754,7 @@ local function newESP(plr)
     arrow.Size = UDim2.new(0, 30, 0, 18)
     arrow.Font = Enum.Font.GothamBold
     arrow.TextSize = 16
-    arrow.Text = "▼"
+    arrow.Text = "v"
     arrow.ZIndex = 3
     arrow.Visible = false
     arrow.Parent = bg
@@ -1636,7 +1861,11 @@ task.spawn(function()
                 if c and head and root and h and h.Health > 0 and teamAllowed(plr) then
                     local dist = (root.Position - cam.CFrame.Position).Magnitude
                     if dist <= ESP.maxDist then
-                        targets[#targets + 1] = {plr = plr, o = espObjs[plr] or newESP(plr), dist = dist}
+                        local o = espObjs[plr]
+                        if not o then o = newESP(plr) end
+                        if o then
+                            targets[#targets + 1] = { plr = plr, o = o, dist = dist }
+                        end
                     end
                 end
             end
@@ -1644,25 +1873,26 @@ task.spawn(function()
 
             for i, t in ipairs(targets) do
                 local o = t.o
-                if o then
-                    local over = ESP.limit > 0 and i > ESP.limit
-                    o.bg.Enabled = not over
-                    o.highlight.Enabled = (not over) and ESP.highlight
-                    if not over then
-                        local unit = ESP.distUnit == "m" and "m" or " studs"
-                        o.dist.Text = math.floor(t.dist) .. unit
-                        o.team.Text = t.plr.Team and t.plr.Team.Name or ""
-                        local h = t.plr.Character and t.plr.Character:FindFirstChildOfClass("Humanoid")
-                        if h then
-                            local ratio = math.clamp(h.Health / math.max(h.MaxHealth, 1), 0, 1)
-                            o.hpFg.Size = UDim2.new(1, 0, ratio, 0)
-                            o.hpFg.Position = UDim2.new(0, 0, 1 - ratio, 0)
-                            o.hpText.Text = ESP.showHpPct
-                                and (math.floor(ratio * 100) .. "%")
-                                or (math.ceil(h.Health) .. " hp")
+                local over = ESP.limit > 0 and i > ESP.limit
+                o.bg.Enabled = not over
+                o.highlight.Enabled = (not over) and ESP.highlight
+                if not over then
+                    local unit = " studs"
+                    if ESP.distUnit == "m" then unit = "m" end
+                    o.dist.Text = math.floor(t.dist) .. unit
+                    o.team.Text = t.plr.Team and t.plr.Team.Name or ""
+                    local h = t.plr.Character and t.plr.Character:FindFirstChildOfClass("Humanoid")
+                    if h then
+                        local ratio = math.clamp(h.Health / math.max(h.MaxHealth, 1), 0, 1)
+                        o.hpFg.Size = UDim2.new(1, 0, ratio, 0)
+                        o.hpFg.Position = UDim2.new(0, 0, 1 - ratio, 0)
+                        if ESP.showHpPct then
+                            o.hpText.Text = math.floor(ratio * 100) .. "%"
+                        else
+                            o.hpText.Text = math.ceil(h.Health) .. " hp"
                         end
-                        styleESP(o, t.dist)
                     end
+                    styleESP(o, t.dist)
                 end
             end
 
@@ -1727,6 +1957,7 @@ local hudGrad = New("UIGradient", {
     }),
     Parent = hud,
 })
+
 task.spawn(function()
     while hud.Parent do
         task.wait(0.03)
@@ -1740,31 +1971,42 @@ local hudInfo = Label({ Text = "", TextSize = 10, TextColor3 = Theme.TextDisable
     Position = UDim2.fromOffset(8, 17), Size = UDim2.fromOffset(134, 12), Parent = hud })
 
 do
-    local hd, hs, hp
-    hud.InputBegan:Connect(function(i) if isPtr(i) then hd, hs, hp = true, i.Position, hud.Position end end)
+    local hd = false
+    local hs = nil
+    local hp = nil
+    hud.InputBegan:Connect(function(i)
+        if isPtr(i) then
+            hd = true
+            hs = i.Position
+            hp = hud.Position
+        end
+    end)
     UserInputService.InputChanged:Connect(function(i)
         if hd and isMove(i) then
             local d = i.Position - hs
             hud.Position = UDim2.new(hp.X.Scale, hp.X.Offset + d.X, hp.Y.Scale, hp.Y.Offset + d.Y)
         end
     end)
-    UserInputService.InputEnded:Connect(function(i) if isPtr(i) then hd = false end end)
+    UserInputService.InputEnded:Connect(function(i)
+        if isPtr(i) then hd = false end
+    end)
 end
 
 task.spawn(function()
-    local frames, acc, last = 0, 0, os.clock()
+    local frames = 0
+    local last = os.clock()
     RunService.RenderStepped:Connect(function()
         frames += 1
         local now = os.clock()
         if now - last >= 1 then
-            acc = frames / (now - last)
+            local acc = frames / (now - last)
             frames = 0
             last = now
             local ping = 0
             pcall(function()
                 ping = math.floor(game:GetService("Stats").Network.ServerStatsItem["Data Ping"]:GetValue())
             end)
-            hudInfo.Text = string.format("%d fps · %d ping · %d jug", math.floor(acc), ping, #Players:GetPlayers())
+            hudInfo.Text = string.format("%d fps / %d ping / %d jug", math.floor(acc), ping, #Players:GetPlayers())
         end
     end)
 end)
@@ -1907,7 +2149,7 @@ gUtil:AddButton({ Name = "Volverse criminal (TP)", Callback = function()
     Notify("TP", "punto de escape", Color3.fromRGB(90, 160, 255))
 end })
 
-local tpList = gUtil:AddDropdown({ Name = "TP a jugador", Items = { "—" }, Callback = function() end })
+local tpList = gUtil:AddDropdown({ Name = "TP a jugador", Items = { "-" }, Callback = function() end })
 
 gUtil:AddButton({ Name = "Ir al jugador elegido", Callback = function()
     local name = tpList:Get()
@@ -1934,7 +2176,7 @@ task.spawn(function()
         for _, p in ipairs(Players:GetPlayers()) do
             if p ~= LP then list[#list + 1] = p.Name end
         end
-        if #list == 0 then list[1] = "—" end
+        if #list == 0 then list[1] = "-" end
         pcall(function() tpList:Refresh(list) end)
     end
 end)
@@ -1958,28 +2200,55 @@ gESP:AddSlider({ Name = "Velocidad pulso", Min = 0.2, Max = 3, Default = 1, Deci
 gESP:AddCheckbox({ Name = "Resaltar apuntado", Default = false, Callback = function(v) ESP.aimedBoost = v end })
 
 local gPreset = SubESP:AddGroup("Presets", Icons.crown, "Right", 190)
+local refs = {}
+
 local function applyPreset(kind)
-    local function s(ref, v) if ref then ref:Set(v) end end
+    local function s(ref, v)
+        if ref then ref:Set(v) end
+    end
     if kind == "limpio" then
-        s(gESP.highlight, true); s(gESP.hlFill, 0.28); s(gESP.hlOutline, true)
-        s(refs.showName, true); s(refs.showDist, false); s(refs.showHealth, false)
-        s(refs.showHealthText, false); s(refs.showBox, false); s(refs.showDot, true)
-        s(refs.showTeam, false); s(refs.fade, true); s(gESP.pulse, false)
+        s(gESP.highlight, true)
+        s(gESP.hlFill, 0.28)
+        s(gESP.hlOutline, true)
+        s(refs.showName, true)
+        s(refs.showDist, false)
+        s(refs.showHealth, false)
+        s(refs.showHealthText, false)
+        s(refs.showBox, false)
+        s(refs.showDot, true)
+        s(refs.showTeam, false)
+        s(refs.fade, true)
+        s(gESP.pulse, false)
     elseif kind == "medio" then
-        s(gESP.highlight, true); s(gESP.hlFill, 0.35); s(gESP.hlOutline, true)
-        s(refs.showName, true); s(refs.showDist, true); s(refs.showHealth, true)
-        s(refs.showHealthText, false); s(refs.showBox, false); s(refs.showDot, false)
-        s(refs.showTeam, false); s(refs.fade, true); s(gESP.pulse, false)
+        s(gESP.highlight, true)
+        s(gESP.hlFill, 0.35)
+        s(gESP.hlOutline, true)
+        s(refs.showName, true)
+        s(refs.showDist, true)
+        s(refs.showHealth, true)
+        s(refs.showHealthText, false)
+        s(refs.showBox, false)
+        s(refs.showDot, false)
+        s(refs.showTeam, false)
+        s(refs.fade, true)
+        s(gESP.pulse, false)
     elseif kind == "completo" then
-        s(gESP.highlight, true); s(gESP.hlFill, 0.42); s(gESP.hlOutline, true)
-        s(refs.showName, true); s(refs.showDist, true); s(refs.showHealth, true)
-        s(refs.showHealthText, true); s(refs.showBox, true); s(refs.boxStyle, "Completo")
-        s(refs.showDot, false); s(refs.showTeam, true); s(refs.fade, false); s(gESP.pulse, true)
+        s(gESP.highlight, true)
+        s(gESP.hlFill, 0.42)
+        s(gESP.hlOutline, true)
+        s(refs.showName, true)
+        s(refs.showDist, true)
+        s(refs.showHealth, true)
+        s(refs.showHealthText, true)
+        s(refs.showBox, true)
+        s(refs.boxStyle, "Completo")
+        s(refs.showDot, false)
+        s(refs.showTeam, true)
+        s(refs.fade, false)
+        s(gESP.pulse, true)
     end
     Notify("PRESET", kind, Theme.Accent)
 end
-
-local refs = {}
 
 gPreset:AddButton({ Name = "Limpio", Callback = function() applyPreset("limpio") end })
 gPreset:AddButton({ Name = "Medio", Callback = function() applyPreset("medio") end })
@@ -2045,7 +2314,9 @@ gPerf:AddCheckbox({ Name = "Watermark", Default = true, Callback = function(v)
     ESP.watermark = v
     hud.Visible = v
 end })
-gPerf:AddButton({ Name = "Cerrar menú", Callback = function() Window.SetVisible(false) end })
+gPerf:AddButton({ Name = "Cerrar menú", Callback = function()
+    Window.SetVisible(false)
+end })
 
 --========================= INFO =========================
 local SubInfo = TabInfo:AddSubtab("Info")
@@ -2053,7 +2324,7 @@ local SubInfo = TabInfo:AddSubtab("Info")
 local gCredit = SubInfo:AddGroup("Creador", Icons.crown, "Left", 120)
 gCredit:AddLabel("script made by: xionyx_12", Theme.Accent)
 gCredit:AddLabel("(en tiktok / on tiktok)")
-gCredit:AddLabel("Prison Life · v26")
+gCredit:AddLabel("Prison Life · v27")
 
 local gKeys = SubInfo:AddGroup("Teclas", Icons.code, "Left", 110)
 gKeys:AddLabel("Insert: abrir / cerrar menú")
@@ -2078,3 +2349,4 @@ initTeams()
 rebuildTeams()
 TabHB:Select()
 Notify("XIONYX HUB", "cargado · " .. #teamNames() .. " equipos", Theme.Accent)
+print("[HB] listo")
