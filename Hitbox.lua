@@ -6,6 +6,8 @@
 
 local Players    = game:GetService("Players")
 local Teams      = game:GetService("Teams")
+local RunService = game:GetService("RunService")
+local Stats      = game:GetService("Stats")
 local LP         = Players.LocalPlayer
 
 for _, p in ipairs(workspace:GetChildren()) do
@@ -54,6 +56,8 @@ local ESP = {
     maxDist = 500,
     fade = false,
 }
+
+local HUD = { enabled = true }
 
 --============================================================
 -- NEVERLOSE UI
@@ -319,15 +323,70 @@ function Library:CreateWindow(cfg)
         Size = UDim2.fromOffset(490, 404), Position = UDim2.fromOffset(185, 81),
         BackgroundTransparency = 1, ClipsDescendants = true, Parent = main,
     })
-    local fade = New("CanvasGroup", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Parent = pageHolder })
+    -- sin CanvasGroup: el contenido se dibuja directo
+    local fade = New("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Parent = pageHolder })
 
     local function animatePage()
-        fade.GroupTransparency = 1
-        pageHolder.Position = UDim2.fromOffset(185, 81)
-        Tween(fade, 0.35, { GroupTransparency = 0 })
-        Tween(pageHolder, 0.35, { Position = UDim2.fromOffset(185, 76) })
+        pageHolder.Position = UDim2.fromOffset(185, 84)
+        Tween(pageHolder, 0.32, { Position = UDim2.fromOffset(185, 76) }, Enum.EasingStyle.Back)
     end
     Window.Animate = animatePage
+
+    --========================= HUD FPS / PING ==================
+    local hud = New("Frame", {
+        Name = "Hud", Size = UDim2.fromOffset(104, 26), Position = UDim2.fromOffset(12, 12),
+        BackgroundColor3 = Theme.FrameActive, BackgroundTransparency = 0.2, BorderSizePixel = 0, Parent = gui,
+    }, { Corner(5), Stroke() })
+    local fpsLbl = Label({ Text = "FPS --", TextSize = 12, Font = Theme.FontBold, Size = UDim2.fromOffset(52, 26), Position = UDim2.fromOffset(8, 0), Parent = hud })
+    local pingLbl = Label({ Text = "PING --", TextSize = 12, Font = Theme.FontBold, Size = UDim2.fromOffset(52, 26), Position = UDim2.fromOffset(56, 0), TextColor3 = Theme.Accent, Parent = hud })
+
+    local frames = 0
+    RunService.RenderStepped:Connect(function() frames += 1 end)
+    task.spawn(function()
+        while gui.Parent do
+            task.wait(1)
+            local fps = frames
+            frames = 0
+            local ping = 0
+            pcall(function()
+                ping = math.floor(Stats.Network.ServerStatsItem["Data Ping"]:GetValue())
+            end)
+            if HUD.enabled then
+                fpsLbl.Text = "FPS " .. fps
+                pingLbl.Text = "PING " .. ping
+                fpsLbl.TextColor3 = fps >= 45 and Color3.fromRGB(90, 235, 130)
+                    or (fps >= 25 and Color3.fromRGB(240, 210, 90) or Color3.fromRGB(240, 90, 90))
+                pingLbl.TextColor3 = ping <= 90 and Color3.fromRGB(90, 235, 130)
+                    or (ping <= 180 and Color3.fromRGB(240, 210, 90) or Color3.fromRGB(240, 90, 90))
+            end
+            hud.Visible = HUD.enabled
+        end
+    end)
+    Window.Hud = hud
+
+    --========================= NOTIFICACIONES ==================
+    local toastHolder = New("Frame", {
+        Size = UDim2.fromOffset(200, 240), Position = UDim2.new(1, -212, 0, 12),
+        BackgroundTransparency = 1, Parent = gui,
+    }, { New("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }) })
+
+    function Window.Notify(titletxt, text, color)
+        local card = New("Frame", {
+            Size = UDim2.fromOffset(200, 40), BackgroundColor3 = Theme.FrameActive, BorderSizePixel = 0, Parent = toastHolder,
+        }, { Corner(5), Stroke(color or Theme.Accent, 0.5) })
+        local us = New("UIScale", { Scale = 0.85, Parent = card })
+        Label({ Text = titletxt, Font = Theme.FontBold, TextSize = 12, TextColor3 = color or Theme.Accent,
+            Size = UDim2.new(1, -12, 0, 16), Position = UDim2.fromOffset(8, 4), Parent = card })
+        Label({ Text = text, TextSize = 11, TextColor3 = Theme.TextDisabled,
+            Size = UDim2.new(1, -12, 0, 14), Position = UDim2.fromOffset(8, 21), Parent = card })
+        Tween(us, 0.25, { Scale = 1 }, Enum.EasingStyle.Back)
+        task.delay(2.6, function()
+            if not card.Parent then return end
+            Tween(us, 0.2, { Scale = 0.85 })
+            task.wait(0.2)
+            card:Destroy()
+        end)
+    end
 
     local currentPopup = nil
     local function openPopup(closeFn)
@@ -347,27 +406,64 @@ function Library:CreateWindow(cfg)
         BackgroundColor3 = Theme.FrameActive, Text = "V", Font = Theme.FontBold, TextSize = 18,
         TextColor3 = Theme.Accent, AutoButtonColor = false, Visible = false, Parent = gui,
     }, { Corner(22), Stroke(Theme.Accent, 0.5) })
+    local fabStroke = fab:FindFirstChildOfClass("UIStroke")
+
+    task.spawn(function()
+        while gui.Parent do
+            if fab.Visible then
+                Tween(fabStroke, 0.9, { Transparency = 0.15 })
+                Tween(fab, 0.9, { Size = UDim2.fromOffset(48, 48) })
+                task.wait(0.9)
+                Tween(fabStroke, 0.9, { Transparency = 0.6 })
+                Tween(fab, 0.9, { Size = UDim2.fromOffset(44, 44) })
+                task.wait(0.9)
+            else
+                task.wait(0.3)
+            end
+        end
+    end)
 
     local function setVisible(v)
         closePopup()
-        main.Visible = v
-        fab.Visible = not v
-        Tween(blur, .3, { Size = v and (cfg.Blur or 12) or 0 })
+        local target = uiScale.Scale
+        if v then
+            main.Visible = true
+            fab.Visible = false
+            uiScale.Scale = target * 0.9
+            Tween(uiScale, 0.3, { Scale = target }, Enum.EasingStyle.Back)
+            Tween(blur, .3, { Size = cfg.Blur or 12 })
+            animatePage()
+        else
+            Tween(uiScale, 0.2, { Scale = target * 0.9 })
+            Tween(blur, .3, { Size = 0 })
+            task.delay(0.18, function()
+                main.Visible = false
+                fab.Visible = true
+                uiScale.Scale = target
+            end)
+        end
     end
     Window.SetVisible = setVisible
     closeBtn.MouseButton1Click:Connect(function() setVisible(false) end)
 
     do
-        local fdrag, fstart, fpos
-        fab.InputBegan:Connect(function(i) if isPtr(i) then fdrag, fstart, fpos = true, i.Position, fab.Position end end)
+        local fdrag, fmoved, fstart, fpos
+        fab.InputBegan:Connect(function(i)
+            if isPtr(i) then fdrag, fmoved, fstart, fpos = true, 0, i.Position, fab.Position end
+        end)
         UserInputService.InputChanged:Connect(function(i)
-            if fdrag and isMove(i) then
+            if not fdrag then return end
+            if isMove(i) then
                 local d = i.Position - fstart
+                if d.Magnitude > 6 then fmoved = 1 end
                 fab.Position = UDim2.new(fpos.X.Scale, fpos.X.Offset + d.X, fpos.Y.Scale, fpos.Y.Offset + d.Y)
             end
         end)
-        UserInputService.InputEnded:Connect(function(i) if isPtr(i) then fdrag = false end end)
-        fab.MouseButton1Click:Connect(function() setVisible(true) end)
+        UserInputService.InputEnded:Connect(function(i)
+            if not isPtr(i) then return end
+            if fdrag and fmoved == 0 then setVisible(true) end
+            fdrag = nil
+        end)
     end
 
     do
@@ -413,6 +509,12 @@ function Library:CreateWindow(cfg)
         }, { Corner(5) })
         Icon(icon or "", 14, Theme.Accent, { Position = UDim2.fromOffset(10, 8), Parent = btn })
         Label({ Text = name, Size = UDim2.fromOffset(110, 30), Position = UDim2.fromOffset(35, 0), Parent = btn })
+        btn.MouseEnter:Connect(function()
+            if Window.CurrentTab ~= Tab then Tween(btn, .2, { BackgroundTransparency = 0.8 }) end
+        end)
+        btn.MouseLeave:Connect(function()
+            if Window.CurrentTab ~= Tab then Tween(btn, .2, { BackgroundTransparency = 1 }) end
+        end)
 
         local subBar = New("Frame", {
             Size = UDim2.fromScale(1, 1), BackgroundColor3 = Theme.Button, Visible = false, Parent = subHolder,
@@ -426,6 +528,18 @@ function Library:CreateWindow(cfg)
             for _, s in ipairs(Tab.Subtabs) do s.Button.Size = UDim2.new(1 / math.max(n, 1), 0, 1, 0) end
         end
 
+        local function stagger(page)
+            for i, g in ipairs(page._groups or {}) do
+                if g.Parent then
+                    local us = g:FindFirstChildOfClass("UIScale") or New("UIScale", { Scale = 0.96, Parent = g })
+                    us.Scale = 0.96
+                    task.delay((i - 1) * 0.04, function()
+                        if g.Parent then Tween(us, 0.28, { Scale = 1 }, Enum.EasingStyle.Back) end
+                    end)
+                end
+            end
+        end
+
         function Tab:Select()
             if Window.CurrentTab == Tab then return end
             closePopup()
@@ -437,7 +551,12 @@ function Library:CreateWindow(cfg)
             Window.CurrentTab = Tab
             Tween(btn, .3, { BackgroundTransparency = 0.5 })
             layoutSubs()
-            if Tab.Current then Tab.Current.Page.Visible = true elseif Tab.Subtabs[1] then Tab.Subtabs[1]:Select() end
+            if Tab.Current then
+                Tab.Current.Page.Visible = true
+                stagger(Tab.Current.Page)
+            elseif Tab.Subtabs[1] then
+                Tab.Subtabs[1]:Select()
+            end
             animatePage()
         end
         btn.MouseButton1Click:Connect(function() Tab:Select() end)
@@ -451,6 +570,7 @@ function Library:CreateWindow(cfg)
             }, { Corner(4) })
 
             local page = New("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Visible = false, Parent = fade })
+            page._groups = {}
             local function column(x)
                 return New("ScrollingFrame", {
                     Size = UDim2.fromOffset(241, 404), Position = UDim2.fromOffset(x, 0),
@@ -473,6 +593,15 @@ function Library:CreateWindow(cfg)
                 Tween(sb, .3, { BackgroundTransparency = 0.2 })
                 sb.TextColor3 = Theme.Text
                 animatePage()
+                for i, g in ipairs(page._groups) do
+                    if g.Parent then
+                        local us = g:FindFirstChildOfClass("UIScale") or New("UIScale", { Scale = 0.96, Parent = g })
+                        us.Scale = 0.96
+                        task.delay((i - 1) * 0.04, function()
+                            if g.Parent then Tween(us, 0.28, { Scale = 1 }, Enum.EasingStyle.Back) end
+                        end)
+                    end
+                end
             end
             sb.MouseButton1Click:Connect(function() Sub:Select() end)
 
@@ -483,6 +612,7 @@ function Library:CreateWindow(cfg)
                     Size = UDim2.fromOffset(241, height or 404), BackgroundTransparency = 1,
                     LayoutOrder = #col:GetChildren(), Parent = col,
                 })
+                table.insert(page._groups, holder)
                 local tx = 12
                 if gicon then
                     Icon(gicon, 12, Theme.Text, { Position = UDim2.fromOffset(12, 2), ImageTransparency = 0.5, Parent = holder })
@@ -848,6 +978,23 @@ function Library:CreateWindow(cfg)
         if not Window.CurrentTab then Tab:Select() end
         return Tab
     end
+
+    -- red de seguridad por si el canvas automatico no calcula
+    task.spawn(function()
+        while gui.Parent do
+            task.wait(0.6)
+            for _, t in ipairs(Window.Tabs) do
+                for _, s in ipairs(t.Subtabs) do
+                    for _, ch in ipairs(s.Page:GetChildren()) do
+                        if ch:IsA("ScrollingFrame") then
+                            local h = ch.AbsoluteCanvasSize.Y
+                            if ch.CanvasSize.Y.Offset < h then ch.CanvasSize = UDim2.new(0, 0, 0, h) end
+                        end
+                    end
+                end
+            end
+        end
+    end)
 
     function Window:Destroy()
         blur:Destroy()
@@ -1379,6 +1526,7 @@ local gHB = SubHB:AddGroup("Hitbox", Icons.dagger, "Left", 230)
 gHB:AddCheckbox({ Name = "Activar hitbox", Default = false, Callback = function(v)
     HB.enabled = v
     if v then refreshHitboxes() else clearAllHitboxes() end
+    Window.Notify("HITBOX", v and "activada" or "apagada", v and Theme.Accent or Theme.TextDisabled)
 end })
 gHB:AddSlider({ Name = "Tamaño", Min = 2, Max = 14, Default = 4, Callback = function(v)
     HB.size = v
@@ -1407,6 +1555,7 @@ gUtil:AddButton({ Name = "Volverse criminal (TP)", Callback = function()
     local root = c and c:FindFirstChild("HumanoidRootPart")
     if not root then return end
     root.CFrame = CFrame.new(CRIM_POS)
+    Window.Notify("TP", "punto criminal", Theme.Accent)
 end })
 gUtil:AddLabel("te lleva al punto de escape del patio")
 
@@ -1466,8 +1615,10 @@ gESP:AddCheckbox({ Name = "Activar ESP", Default = false, Callback = function(v)
     ESP.enabled = v
     if v then
         for _, p in ipairs(Players:GetPlayers()) do newESP(p) end
+        Window.Notify("ESP", "activado", Theme.Accent)
     else
         clearESP()
+        Window.Notify("ESP", "apagado", Theme.TextDisabled)
     end
 end })
 gESP:AddColorPicker({ Name = "Color", Default = ESP.color, Callback = function(c) ESP.color = c end })
@@ -1546,7 +1697,11 @@ local SubInfo = TabInfo:AddSubtab("Info")
 local gCredit = SubInfo:AddGroup("Creador", Icons.crown, "Left", 120)
 gCredit:AddLabel("script made by: xionyx_12", Theme.Accent)
 gCredit:AddLabel("(en tiktok / on tiktok)")
-gCredit:AddLabel("Prison Life · v23")
+gCredit:AddLabel("Prison Life · v24")
+
+local gHud = SubInfo:AddGroup("HUD", Icons.ad, "Left", 80)
+gHud:AddCheckbox({ Name = "Mostrar FPS y ping", Default = true, Callback = function(v) HUD.enabled = v end })
+gHud:AddLabel("arriba a la izquierda")
 
 local gHelp = SubInfo:AddGroup("Cómo se usa", Icons.feather, "Left", 230)
 gHelp:AddParagraph("HITBOX: activá el expander y elegí los equipos donde querés que aplique.")
@@ -1565,3 +1720,4 @@ gCred2:AddParagraph("Hecho por xionyx_12 en TikTok. Si lo ves publicado por otra
 initTeams()
 rebuildTeams()
 TabHB:Select()
+Window.Notify("XIONYX HUB", "cargado · v24", Theme.Accent)
