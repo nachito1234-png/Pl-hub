@@ -391,7 +391,7 @@ function Library:CreateWindow(cfg)
 
     local closeBtn = New("TextButton", {
         Size = UDim2.fromOffset(24, 24), Position = UDim2.new(1, -34, 0, 18),
-        BackgroundColor3 = Theme.Button, Text = "×", Font = Theme.FontBold, TextSize = 16,
+        BackgroundColor3 = Theme.Button, Text = "x", Font = Theme.FontBold, TextSize = 16,
         TextColor3 = Theme.TextDisabled, AutoButtonColor = false, Parent = main,
     }, { Corner(4), Stroke() })
 
@@ -704,12 +704,14 @@ function Library:CreateWindow(cfg)
             local page = New("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Visible = false, Parent = fade })
             page._groups = {}
 
+            -- canvas fijo: AutomaticCanvasSize no calcula en este executor
             local function column(x)
-                return New("ScrollingFrame", {
+                local sf = New("ScrollingFrame", {
                     Size = UDim2.fromOffset(241, 404), Position = UDim2.fromOffset(x, 0),
                     BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 0,
-                    CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, Parent = page,
+                    CanvasSize = UDim2.new(0, 0, 0, 4000), Parent = page,
                 }, { New("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }) })
+                return sf
             end
 
             Sub.Left = column(0)
@@ -768,7 +770,7 @@ function Library:CreateWindow(cfg)
                 local list = New("ScrollingFrame", {
                     Size = UDim2.new(1, -24, 1, -1), Position = UDim2.fromOffset(12, 1),
                     BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 0,
-                    CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, Parent = box,
+                    CanvasSize = UDim2.new(0, 0, 0, 1200), Parent = box,
                 }, {
                     New("UIListLayout", { Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder }),
                     New("UIPadding", { PaddingTop = UDim.new(0, 10), PaddingBottom = UDim.new(0, 10) }),
@@ -924,7 +926,7 @@ function Library:CreateWindow(cfg)
                         Visible = false, ZIndex = 50, Size = UDim2.fromOffset(130, 0),
                         BackgroundColor3 = Theme.FrameInactive, BackgroundTransparency = 0.1, BorderSizePixel = 0,
                         ScrollBarThickness = 2, ScrollBarImageColor3 = Theme.Accent,
-                        CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, Parent = gui,
+                        CanvasSize = UDim2.new(0, 0, 0, 400), Parent = gui,
                     }, { Corner(3), Stroke(), New("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder }) })
 
                     local obj = {}
@@ -1301,6 +1303,48 @@ function Library:CreateWindow(cfg)
         if not Window.CurrentTab then Tab:Select() end
         return Tab
     end
+
+    -- medidor de canvas: ajusta el alto al contenido real de cada lista
+    task.spawn(function()
+        while gui.Parent do
+            task.wait(0.4)
+            for _, t in ipairs(Window.Tabs) do
+                for _, s in ipairs(t.Subtabs) do
+                    if s.Page.Visible then
+                        for _, col in ipairs(s.Page:GetChildren()) do
+                            if col:IsA("ScrollingFrame") then
+                                local lay = col:FindFirstChildOfClass("UIListLayout")
+                                if lay then
+                                    local h = lay.AbsoluteContentSize.Y + 30
+                                    if h > col.CanvasSize.Y.Offset then
+                                        col.CanvasSize = UDim2.new(0, 0, 0, h)
+                                    end
+                                end
+                                for _, holder in ipairs(col:GetChildren()) do
+                                    if holder:IsA("Frame") then
+                                        for _, box in ipairs(holder:GetChildren()) do
+                                            if box:IsA("Frame") then
+                                                local list = box:FindFirstChildOfClass("ScrollingFrame")
+                                                if list then
+                                                    local l2 = list:FindFirstChildOfClass("UIListLayout")
+                                                    if l2 then
+                                                        local h2 = l2.AbsoluteContentSize.Y + 30
+                                                        if h2 > list.CanvasSize.Y.Offset then
+                                                            list.CanvasSize = UDim2.new(0, 0, 0, h2)
+                                                        end
+                                                    end
+                                                end
+                                            end
+                                        end
+                                    end
+                                end
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end)
 
     function Window:Destroy()
         blur:Destroy()
@@ -2324,7 +2368,7 @@ local SubInfo = TabInfo:AddSubtab("Info")
 local gCredit = SubInfo:AddGroup("Creador", Icons.crown, "Left", 120)
 gCredit:AddLabel("script made by: xionyx_12", Theme.Accent)
 gCredit:AddLabel("(en tiktok / on tiktok)")
-gCredit:AddLabel("Prison Life · v27")
+gCredit:AddLabel("Prison Life · v28")
 
 local gKeys = SubInfo:AddGroup("Teclas", Icons.code, "Left", 110)
 gKeys:AddLabel("Insert: abrir / cerrar menú")
