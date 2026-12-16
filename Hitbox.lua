@@ -153,6 +153,7 @@ local Theme = {
     TextSize      = 13,
 }
 
+-- children acepta tabla de instancias o una instancia sola
 local function New(class, props, children)
     local o = Instance.new(class)
     for k, v in pairs(props or {}) do
@@ -162,7 +163,13 @@ local function New(class, props, children)
             o[k] = v
         end
     end
-    for _, c in ipairs(children or {}) do c.Parent = o end
+    if typeof(children) == "Instance" then
+        children.Parent = o
+    elseif type(children) == "table" then
+        for _, c in ipairs(children) do
+            if c then c.Parent = o end
+        end
+    end
     if props and props.Parent then o.Parent = props.Parent end
     return o
 end
@@ -701,7 +708,6 @@ function Library:CreateWindow(cfg)
                 LayoutOrder = #Tab.Subtabs + 1, Parent = subBar,
             }, { Corner(4) })
 
-            -- sin ScrollingFrame: pagina con recorte y contenido desplazable a mano
             local page = New("Frame", {
                 Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1,
                 Visible = false, ClipsDescendants = true, Parent = fade,
@@ -725,8 +731,7 @@ function Library:CreateWindow(cfg)
                 local c = New("Frame", {
                     Size = UDim2.fromOffset(241, 20), Position = UDim2.fromOffset(x, 0),
                     BackgroundTransparency = 1, Parent = content,
-                })
-                New("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }, c)
+                }, { New("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }) })
                 return c
             end
 
@@ -2411,7 +2416,7 @@ local SubInfo = TabInfo:AddSubtab("Info")
 local gCredit = SubInfo:AddGroup("Creador", Icons.crown, "Left", 120)
 gCredit:AddLabel("script made by: xionyx_12", Theme.Accent)
 gCredit:AddLabel("(en tiktok / on tiktok)")
-gCredit:AddLabel("Prison Life · v29")
+gCredit:AddLabel("Prison Life · v30")
 
 local gKeys = SubInfo:AddGroup("Teclas", Icons.code, "Left", 110)
 gKeys:AddLabel("Insert: abrir / cerrar menú")
