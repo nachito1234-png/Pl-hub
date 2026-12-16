@@ -243,7 +243,6 @@ function Library:CreateWindow(cfg)
         workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(fit)
     end
 
-    -- devuelve true solo si el control esta realmente a la vista
     local function isShown(obj)
         if not main.Visible then return false end
         local cur = obj
@@ -323,12 +322,13 @@ function Library:CreateWindow(cfg)
         Size = UDim2.fromOffset(490, 404), Position = UDim2.fromOffset(185, 81),
         BackgroundTransparency = 1, ClipsDescendants = true, Parent = main,
     })
-    -- sin CanvasGroup: el contenido se dibuja directo
+    -- Frame, no CanvasGroup: el contenido se dibuja directo
     local fade = New("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Parent = pageHolder })
 
+    -- animacion de pagina: solo posicion, sin escalas
     local function animatePage()
         pageHolder.Position = UDim2.fromOffset(185, 84)
-        Tween(pageHolder, 0.32, { Position = UDim2.fromOffset(185, 76) }, Enum.EasingStyle.Back)
+        Tween(pageHolder, 0.3, { Position = UDim2.fromOffset(185, 76) })
     end
     Window.Animate = animatePage
 
@@ -374,17 +374,12 @@ function Library:CreateWindow(cfg)
         local card = New("Frame", {
             Size = UDim2.fromOffset(200, 40), BackgroundColor3 = Theme.FrameActive, BorderSizePixel = 0, Parent = toastHolder,
         }, { Corner(5), Stroke(color or Theme.Accent, 0.5) })
-        local us = New("UIScale", { Scale = 0.85, Parent = card })
         Label({ Text = titletxt, Font = Theme.FontBold, TextSize = 12, TextColor3 = color or Theme.Accent,
             Size = UDim2.new(1, -12, 0, 16), Position = UDim2.fromOffset(8, 4), Parent = card })
         Label({ Text = text, TextSize = 11, TextColor3 = Theme.TextDisabled,
             Size = UDim2.new(1, -12, 0, 14), Position = UDim2.fromOffset(8, 21), Parent = card })
-        Tween(us, 0.25, { Scale = 1 }, Enum.EasingStyle.Back)
         task.delay(2.6, function()
-            if not card.Parent then return end
-            Tween(us, 0.2, { Scale = 0.85 })
-            task.wait(0.2)
-            card:Destroy()
+            if card.Parent then card:Destroy() end
         end)
     end
 
@@ -408,14 +403,15 @@ function Library:CreateWindow(cfg)
     }, { Corner(22), Stroke(Theme.Accent, 0.5) })
     local fabStroke = fab:FindFirstChildOfClass("UIStroke")
 
+    -- pulso del boton flotante: transparencia del borde y color de fondo
     task.spawn(function()
         while gui.Parent do
             if fab.Visible then
-                Tween(fabStroke, 0.9, { Transparency = 0.15 })
-                Tween(fab, 0.9, { Size = UDim2.fromOffset(48, 48) })
+                Tween(fabStroke, 0.9, { Transparency = 0.1 })
+                Tween(fab, 0.9, { BackgroundColor3 = Theme.FrameActive:Lerp(Theme.Accent, 0.25) })
                 task.wait(0.9)
                 Tween(fabStroke, 0.9, { Transparency = 0.6 })
-                Tween(fab, 0.9, { Size = UDim2.fromOffset(44, 44) })
+                Tween(fab, 0.9, { BackgroundColor3 = Theme.FrameActive })
                 task.wait(0.9)
             else
                 task.wait(0.3)
@@ -425,23 +421,10 @@ function Library:CreateWindow(cfg)
 
     local function setVisible(v)
         closePopup()
-        local target = uiScale.Scale
-        if v then
-            main.Visible = true
-            fab.Visible = false
-            uiScale.Scale = target * 0.9
-            Tween(uiScale, 0.3, { Scale = target }, Enum.EasingStyle.Back)
-            Tween(blur, .3, { Size = cfg.Blur or 12 })
-            animatePage()
-        else
-            Tween(uiScale, 0.2, { Scale = target * 0.9 })
-            Tween(blur, .3, { Size = 0 })
-            task.delay(0.18, function()
-                main.Visible = false
-                fab.Visible = true
-                uiScale.Scale = target
-            end)
-        end
+        main.Visible = v
+        fab.Visible = not v
+        Tween(blur, .3, { Size = v and (cfg.Blur or 12) or 0 })
+        if v then animatePage() end
     end
     Window.SetVisible = setVisible
     closeBtn.MouseButton1Click:Connect(function() setVisible(false) end)
@@ -528,18 +511,6 @@ function Library:CreateWindow(cfg)
             for _, s in ipairs(Tab.Subtabs) do s.Button.Size = UDim2.new(1 / math.max(n, 1), 0, 1, 0) end
         end
 
-        local function stagger(page)
-            for i, g in ipairs(page._groups or {}) do
-                if g.Parent then
-                    local us = g:FindFirstChildOfClass("UIScale") or New("UIScale", { Scale = 0.96, Parent = g })
-                    us.Scale = 0.96
-                    task.delay((i - 1) * 0.04, function()
-                        if g.Parent then Tween(us, 0.28, { Scale = 1 }, Enum.EasingStyle.Back) end
-                    end)
-                end
-            end
-        end
-
         function Tab:Select()
             if Window.CurrentTab == Tab then return end
             closePopup()
@@ -551,12 +522,7 @@ function Library:CreateWindow(cfg)
             Window.CurrentTab = Tab
             Tween(btn, .3, { BackgroundTransparency = 0.5 })
             layoutSubs()
-            if Tab.Current then
-                Tab.Current.Page.Visible = true
-                stagger(Tab.Current.Page)
-            elseif Tab.Subtabs[1] then
-                Tab.Subtabs[1]:Select()
-            end
+            if Tab.Current then Tab.Current.Page.Visible = true elseif Tab.Subtabs[1] then Tab.Subtabs[1]:Select() end
             animatePage()
         end
         btn.MouseButton1Click:Connect(function() Tab:Select() end)
@@ -570,12 +536,11 @@ function Library:CreateWindow(cfg)
             }, { Corner(4) })
 
             local page = New("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Visible = false, Parent = fade })
-            page._groups = {}
             local function column(x)
                 return New("ScrollingFrame", {
                     Size = UDim2.fromOffset(241, 404), Position = UDim2.fromOffset(x, 0),
                     BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 0,
-                    CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, Parent = page,
+                    CanvasSize = UDim2.new(0, 0, 0, 404), Parent = page,
                 }, { New("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }) })
             end
             Sub.Left, Sub.Right = column(0), column(249)
@@ -593,15 +558,6 @@ function Library:CreateWindow(cfg)
                 Tween(sb, .3, { BackgroundTransparency = 0.2 })
                 sb.TextColor3 = Theme.Text
                 animatePage()
-                for i, g in ipairs(page._groups) do
-                    if g.Parent then
-                        local us = g:FindFirstChildOfClass("UIScale") or New("UIScale", { Scale = 0.96, Parent = g })
-                        us.Scale = 0.96
-                        task.delay((i - 1) * 0.04, function()
-                            if g.Parent then Tween(us, 0.28, { Scale = 1 }, Enum.EasingStyle.Back) end
-                        end)
-                    end
-                end
             end
             sb.MouseButton1Click:Connect(function() Sub:Select() end)
 
@@ -612,7 +568,6 @@ function Library:CreateWindow(cfg)
                     Size = UDim2.fromOffset(241, height or 404), BackgroundTransparency = 1,
                     LayoutOrder = #col:GetChildren(), Parent = col,
                 })
-                table.insert(page._groups, holder)
                 local tx = 12
                 if gicon then
                     Icon(gicon, 12, Theme.Text, { Position = UDim2.fromOffset(12, 2), ImageTransparency = 0.5, Parent = holder })
@@ -626,7 +581,7 @@ function Library:CreateWindow(cfg)
                 local list = New("ScrollingFrame", {
                     Size = UDim2.new(1, -24, 1, -1), Position = UDim2.fromOffset(12, 1),
                     BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 0,
-                    CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, Parent = box,
+                    CanvasSize = UDim2.new(0, 0, 0, 404), Parent = box,
                 }, {
                     New("UIListLayout", { Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder }),
                     New("UIPadding", { PaddingTop = UDim.new(0, 10), PaddingBottom = UDim.new(0, 10) }),
@@ -732,7 +687,7 @@ function Library:CreateWindow(cfg)
                         Visible = false, ZIndex = 50, Size = UDim2.fromOffset(130, 0),
                         BackgroundColor3 = Theme.FrameInactive, BackgroundTransparency = 0.1, BorderSizePixel = 0,
                         ScrollBarThickness = 2, ScrollBarImageColor3 = Theme.Accent,
-                        CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, Parent = gui,
+                        CanvasSize = UDim2.new(0, 0, 0, 0), Parent = gui,
                     }, { Corner(3), Stroke(), New("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder }) })
                     local obj, open = {}, false
                     local function build()
@@ -979,16 +934,28 @@ function Library:CreateWindow(cfg)
         return Tab
     end
 
-    -- red de seguridad por si el canvas automatico no calcula
+    -- red de seguridad de canvas: fija el alto segun el contenido real
     task.spawn(function()
         while gui.Parent do
             task.wait(0.6)
             for _, t in ipairs(Window.Tabs) do
                 for _, s in ipairs(t.Subtabs) do
-                    for _, ch in ipairs(s.Page:GetChildren()) do
-                        if ch:IsA("ScrollingFrame") then
-                            local h = ch.AbsoluteCanvasSize.Y
-                            if ch.CanvasSize.Y.Offset < h then ch.CanvasSize = UDim2.new(0, 0, 0, h) end
+                    if s.Page.Visible then
+                        for _, ch in ipairs(s.Page:GetChildren()) do
+                            if ch:IsA("ScrollingFrame") then
+                                for _, inner in ipairs(ch:GetChildren()) do
+                                    if inner:IsA("Frame") then
+                                        for _, box in ipairs(inner:GetChildren()) do
+                                            if box:IsA("ScrollingFrame") then
+                                                local h = box.AbsoluteCanvasSize.Y
+                                                if h > box.CanvasSize.Y.Offset then
+                                                    box.CanvasSize = UDim2.new(0, 0, 0, h)
+                                                end
+                                            end
+                                        end
+                                    end
+                                end
+                            end
                         end
                     end
                 end
@@ -1697,7 +1664,7 @@ local SubInfo = TabInfo:AddSubtab("Info")
 local gCredit = SubInfo:AddGroup("Creador", Icons.crown, "Left", 120)
 gCredit:AddLabel("script made by: xionyx_12", Theme.Accent)
 gCredit:AddLabel("(en tiktok / on tiktok)")
-gCredit:AddLabel("Prison Life · v24")
+gCredit:AddLabel("Prison Life · v25")
 
 local gHud = SubInfo:AddGroup("HUD", Icons.ad, "Left", 80)
 gHud:AddCheckbox({ Name = "Mostrar FPS y ping", Default = true, Callback = function(v) HUD.enabled = v end })
@@ -1720,4 +1687,4 @@ gCred2:AddParagraph("Hecho por xionyx_12 en TikTok. Si lo ves publicado por otra
 initTeams()
 rebuildTeams()
 TabHB:Select()
-Window.Notify("XIONYX HUB", "cargado · v24", Theme.Accent)
+Window.Notify("XIONYX HUB", "cargado · v25", Theme.Accent)
