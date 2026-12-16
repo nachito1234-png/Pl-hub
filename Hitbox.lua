@@ -1,65 +1,240 @@
 --[[
-    PRISON LIFE - HITBOX EXPANDER + ESP
-    UI propia, sin librerias ni animaciones
+    PRISON LIFE - HITBOX EXPANDER + ESP + UTILIDADES
+    UI: NeverloseUI (library de Barlas, discord 5nqs)
     script made by: xionyx_12 (en tiktok / on tiktok)
 ]]
 
-print("[HB] cargando")
-
-local Players    = game:GetService("Players")
-local Teams      = game:GetService("Teams")
-local RunService = game:GetService("RunService")
-local UIS        = game:GetService("UserInputService")
-local Lighting   = game:GetService("Lighting")
-local TS         = game:GetService("TeleportService")
-local Http       = game:GetService("HttpService")
-local Stats      = game:GetService("Stats")
-local LP         = Players.LocalPlayer
+local Players          = game:GetService("Players")
+local Teams            = game:GetService("Teams")
+local RunService       = game:GetService("RunService")
+local TeleportService  = game:GetService("TeleportService")
+local HttpService      = game:GetService("HttpService")
+local VirtualUser      = game:GetService("VirtualUser")
+local LP               = Players.LocalPlayer
 
 for _, p in ipairs(workspace:GetChildren()) do
     if p.Name:match("^HB_") then pcall(function() p:Destroy() end) end
 end
-pcall(function()
-    local pg = LP:FindFirstChild("PlayerGui")
-    local old = pg and pg:FindFirstChild("XionyxHub")
-    if old then old:Destroy() end
-end)
 
 local CRIM_POS = Vector3.new(-980.89, 94.13, 1893.62)
 
 local HB = {
-    enabled = false, size = 4, transparency = 0.6, shape = "Block", offsetY = 0,
-    color = Color3.fromRGB(255, 60, 60), show = false, onlyAlive = true,
-    skipSit = true, teams = {},
+    enabled = false,
+    size = 4,
+    transparency = 0.6,
+    shape = "Block",
+    color = Color3.fromRGB(255, 60, 60),
+    show = false,
+    teams = {},
 }
 
 local ESP = {
-    enabled = false, color = Color3.fromRGB(0, 220, 150), teamColor = false,
-    textSize = 14, showName = true, nameColor = Color3.fromRGB(255, 255, 255),
-    nameBg = false, showTeam = false, teamColorText = false,
-    showDist = true, distColor = Color3.fromRGB(255, 255, 255), distUnit = "m",
-    showHealth = true, hpColor = Color3.fromRGB(60, 255, 90), healthWidth = 3,
-    showHealthText = false, showHpPct = false,
-    showDot = false, dotColor = Color3.fromRGB(0, 220, 150), dotSize = 7,
-    showArrow = false, arrowColor = Color3.fromRGB(0, 220, 150), arrowSize = 16,
-    showBox = false, boxStyle = "Completo", boxThickness = 1, boxFill = false,
-    boxFillTransparency = 0.85, boxW = 80, boxH = 62, cornerLen = 12,
-    highlight = true, hlFill = 0.35, hlOutline = true,
-    showTracer = false, tracerColor = Color3.fromRGB(0, 220, 150), tracerThick = 1,
-    maxDist = 500, fade = false, limit = 0, onlyEnemies = true, watermark = true,
+    enabled = false,
+    color = Color3.fromRGB(0, 220, 150),
+    teamColor = false,
+    textSize = 14,
+    textStroke = 0.4,
+    showName = true,
+    nameColor = Color3.fromRGB(255, 255, 255),
+    showTeam = false,
+    showDist = true,
+    distColor = Color3.fromRGB(255, 255, 255),
+    distUnit = "m",
+    showHealth = true,
+    hpColor = Color3.fromRGB(60, 255, 90),
+    healthWidth = 3,
+    showHealthText = false,
+    showDot = false,
+    dotColor = Color3.fromRGB(0, 220, 150),
+    showBox = false,
+    boxStyle = "Completo",
+    boxThickness = 1,
+    boxFill = false,
+    boxFillTransparency = 0.85,
+    boxW = 80,
+    highlight = true,
+    hlFill = 0.35,
+    hlOutline = true,
+    maxDist = 500,
+    fade = false,
 }
 
 local AIM = {
-    enabled = false, fov = 220, smooth = 0.25, part = "Head",
-    requireKey = true, key = Enum.KeyCode.E, onlyEnemies = true,
+    enabled = false,
+    part = "Head",
+    fov = 120,
+    maxDist = 400,
+    smooth = 8,
+    teamCheck = true,
+    onlyGun = false,
+    circle = true,
+    wallCheck = false,
 }
 
 local MOVE = {
-    speedOn = false, speed = 40, jumpOn = false, jump = 80,
-    infJump = false, fly = false, flySpeed = 60, noclip = false, freeze = false,
+    speed = false,
+    speedVal = 40,
+    jump = false,
+    jumpVal = 80,
+    fly = false,
+    flySpeed = 60,
+    flyMove = true,
+    noclip = false,
+    infJump = false,
+    gravity = false,
+    gravityVal = 196.2,
 }
 
-local VIS = { fullbright = false, noFog = false, fov = 70, camDist = 128, clock = 14 }
+local VIS = {
+    fullbright = false,
+    brightness = nil,
+    clock = nil,
+    fog = false,
+    fov = nil,
+}
+
+--============================================================
+-- NEVERLOSE UI
+--============================================================
+local Icons = {
+    crosshairs = "rbxassetid://96677288280405",
+    ghost      = "rbxassetid://95400397758754",
+    user       = "rbxassetid://97066657594742",
+    pallet     = "rbxassetid://83365140694071",
+    hammer     = "rbxassetid://118512898552101",
+    code       = "rbxassetid://100793810819046",
+    save       = "rbxassetid://136566823798983",
+    feather    = "rbxassetid://130188814728078",
+    crown      = "rbxassetid://73317911385704",
+    dagger     = "rbxassetid://133081986539088",
+    ad         = "rbxassetid://134916447199398",
+    avatar     = "rbxassetid://0",
+}
+
+local FontURLs = {
+    FontAwesome = "https://raw.githubusercontent.com/B5RLAS/Neverlose/main/Font/FontAwesome.ttf",
+    Museo500    = "https://raw.githubusercontent.com/B5RLAS/Neverlose/main/Font/Museo500.ttf",
+    Museo900    = "https://raw.githubusercontent.com/B5RLAS/Neverlose/main/Font/Museo900.ttf",
+}
+
+local function LoadFont(name)
+    local ok, result = pcall(function()
+        local folder = "NeverloseUI"
+        if isfolder and not isfolder(folder) then makefolder(folder) end
+        local ttf = folder .. "/" .. name .. ".ttf"
+        if not (isfile and isfile(ttf)) then
+            writefile(ttf, game:HttpGet(FontURLs[name]))
+        end
+        local json = folder .. "/" .. name .. ".json"
+        writefile(json, game:GetService("HttpService"):JSONEncode({
+            name = name,
+            faces = { { name = "Regular", weight = 400, style = "normal", assetId = getcustomasset(ttf) } },
+        }))
+        return Font.new(getcustomasset(json), Enum.FontWeight.Regular, Enum.FontStyle.Normal)
+    end)
+    if ok then return result end
+    warn("[NeverloseUI] font load failed (" .. name .. "): " .. tostring(result))
+    return nil
+end
+
+local Fonts = {
+    Museo500    = LoadFont("Museo500"),
+    Museo900    = LoadFont("Museo900"),
+    FontAwesome = LoadFont("FontAwesome"),
+}
+
+local TweenService     = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+local Lighting         = game:GetService("Lighting")
+
+local function rgbf(r, g, b) return Color3.new(r, g, b) end
+local Theme = {
+    Accent        = rgbf(0.30, 0.49, 1.00),
+    Text          = rgbf(1, 1, 1),
+    TextDisabled  = rgbf(0.51, 0.52, 0.56),
+    Border        = rgbf(1, 1, 1),  BorderTransparency = 0.97,
+    FrameInactive = rgbf(0.023, 0.039, 0.070),
+    FrameActive   = rgbf(0.043, 0.070, 0.137),
+    Button        = rgbf(0.031, 0.035, 0.058),
+    ButtonHovered = rgbf(0.050, 0.054, 0.078),
+    ButtonActive  = rgbf(0.070, 0.074, 0.098),
+    GroupBoxBg    = rgbf(0.019, 0.035, 0.062),
+    WindowBg      = Color3.fromRGB(2, 2, 2),
+    Font          = Fonts.Museo500 or Enum.Font.GothamMedium,
+    FontBold      = Fonts.Museo900 or Enum.Font.GothamBlack,
+    TextSize      = 13,
+}
+
+local function New(class, props, children)
+    local o = Instance.new(class)
+    for k, v in pairs(props or {}) do
+        if k == "Font" and typeof(v) == "Font" then
+            o.FontFace = v
+        elseif k ~= "Parent" then
+            o[k] = v
+        end
+    end
+    if children then
+        if typeof(children) == "Instance" then
+            children.Parent = o
+        else
+            for _, c in ipairs(children) do
+                if c then c.Parent = o end
+            end
+        end
+    end
+    if props and props.Parent then o.Parent = props.Parent end
+    return o
+end
+
+local function Corner(r) return New("UICorner", { CornerRadius = UDim.new(0, r) }) end
+local function Stroke(color, trans)
+    return New("UIStroke", {
+        Color = color or Theme.Border,
+        Transparency = trans or Theme.BorderTransparency,
+        ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+        Thickness = 1,
+    })
+end
+
+local function Tween(obj, t, props, style)
+    local tw = TweenService:Create(obj, TweenInfo.new(t, style or Enum.EasingStyle.Quad, Enum.EasingDirection.Out), props)
+    tw:Play()
+    return tw
+end
+
+local function Label(props)
+    props.BackgroundTransparency = 1
+    props.Font = props.Font or Theme.Font
+    props.TextSize = props.TextSize or Theme.TextSize
+    props.TextColor3 = props.TextColor3 or Theme.Text
+    props.TextXAlignment = props.TextXAlignment or Enum.TextXAlignment.Left
+    return New("TextLabel", props)
+end
+
+local function Icon(id, size, color, props)
+    props = props or {}
+    props.BackgroundTransparency = 1
+    props.Image = id or ""
+    props.ImageColor3 = color or Theme.Accent
+    props.Size = UDim2.fromOffset(size, size)
+    props.ScaleType = Enum.ScaleType.Fit
+    return New("ImageLabel", props)
+end
+
+local function GetParentGui()
+    local ok, hui = pcall(function() return gethui and gethui() end)
+    if ok and hui then return hui end
+    local ok2, core = pcall(function() return game:GetService("CoreGui") end)
+    if ok2 and core then
+        local test = pcall(function() local f = Instance.new("Folder"); f.Parent = core; f:Destroy() end)
+        if test then return core end
+    end
+    return LP:WaitForChild("PlayerGui")
+end
+
+local Library = { Flags = {}, Icons = Icons, Theme = Theme, ToggleKey = Enum.KeyCode.Insert }
+Library.__index = Library
 
 local function isPtr(i)
     return i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch
@@ -68,24 +243,708 @@ local function isMove(i)
     return i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch
 end
 local function inRect(m, pos, size)
-    return m.X >= pos.X and m.X <= pos.X + size.X and m.Y >= pos.Y and m.Y <= pos.Y + size.Y
+    return m.X >= pos.X and m.X <= pos.X + size.X
+        and m.Y >= pos.Y and m.Y <= pos.Y + size.Y
 end
 
-local function teamNames()
-    local seen, list = {}, {}
-    local function add(n)
-        if not n or seen[n] or n:lower() == "neutral" then return end
-        seen[n] = true
-        list[#list + 1] = n
+function Library:CreateWindow(cfg)
+    cfg = cfg or {}
+    local Window = { Tabs = {}, CurrentTab = nil }
+
+    local gui = New("ScreenGui", {
+        Name = "NeverloseUI",
+        ResetOnSpawn = false,
+        ZIndexBehavior = Enum.ZIndexBehavior.Global,
+        IgnoreGuiInset = true,
+        Parent = GetParentGui(),
+    })
+    Window.Gui = gui
+
+    local blur = New("BlurEffect", { Size = 0, Name = "NeverloseBlur", Parent = Lighting })
+    Tween(blur, 0.4, { Size = cfg.Blur or 12 })
+
+    local main = New("Frame", {
+        Name = "Main",
+        Size = UDim2.fromOffset(690, 500),
+        AnchorPoint = Vector2.new(0.5, 0.5),
+        Position = UDim2.fromScale(0.5, 0.5),
+        BackgroundTransparency = 1,
+        Parent = gui,
+    })
+    Window.Main = main
+
+    local uiScale = New("UIScale", { Parent = main })
+    local function fit()
+        local cam = workspace.CurrentCamera
+        local vp = cam and cam.ViewportSize or Vector2.new(1280, 720)
+        local s = math.min(vp.X / 740, vp.Y / 560)
+        uiScale.Scale = math.clamp(s, 0.40, 1)
     end
-    for _, t in ipairs(Teams:GetChildren()) do
-        if t:IsA("Team") then add(t.Name) end
+    fit()
+    if workspace.CurrentCamera then
+        workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(fit)
     end
-    for _, plr in ipairs(Players:GetPlayers()) do
-        if plr.Team then add(plr.Team.Name) end
+
+    local function isShown(obj)
+        if not main.Visible then return false end
+        local cur = obj
+        while cur and cur ~= gui do
+            if cur:IsA("GuiObject") and not cur.Visible then return false end
+            cur = cur.Parent
+        end
+        return true
     end
-    table.sort(list)
-    return list
+
+    local function Panel(x, y, w, h, ox, oy, ew, eh, alpha)
+        local clip = New("Frame", {
+            Size = UDim2.fromOffset(w, h), Position = UDim2.fromOffset(x, y),
+            BackgroundTransparency = 1, ClipsDescendants = true, BorderSizePixel = 0, Parent = main,
+        })
+        New("Frame", {
+            Size = UDim2.fromOffset(w + ew, h + eh), Position = UDim2.fromOffset(ox, oy),
+            BackgroundColor3 = Theme.WindowBg, BackgroundTransparency = alpha, BorderSizePixel = 0, Parent = clip,
+        }, { Corner(8) })
+        return clip
+    end
+
+    local sidebar = Panel(0, 0, 170, 500, 0, 0, 10, 0, 0.1)
+    local topbar = Panel(170, 0, 520, 60, -10, 0, 10, 10, 0.05)
+    New("Frame", { Size = UDim2.fromOffset(520, 1), Position = UDim2.fromOffset(170, 60), BackgroundColor3 = Theme.WindowBg, BackgroundTransparency = 0.1, BorderSizePixel = 0, Parent = main })
+    local contentBg = Panel(170, 61, 520, 439, -10, -10, 10, 10, 0)
+
+    local title = cfg.Title or "NEVERLOSE"
+    Label({ Text = title, Font = Theme.FontBold, TextSize = 26, TextColor3 = Theme.Accent,
+        TextXAlignment = Enum.TextXAlignment.Left, Size = UDim2.fromOffset(170, 30), Position = UDim2.fromOffset(15, 17), Parent = main })
+    Label({ Text = title, Font = Theme.FontBold, TextSize = 26, TextColor3 = Theme.Text,
+        TextXAlignment = Enum.TextXAlignment.Left, Size = UDim2.fromOffset(170, 30), Position = UDim2.fromOffset(14, 17), Parent = main })
+
+    New("Frame", { Size = UDim2.fromOffset(170, 1), Position = UDim2.fromOffset(0, 450),
+        BackgroundColor3 = Theme.WindowBg, BackgroundTransparency = 0.5, BorderSizePixel = 0, Parent = main })
+    local av = New("ImageLabel", {
+        Size = UDim2.fromOffset(30, 30), Position = UDim2.fromOffset(15, 460),
+        BackgroundColor3 = Theme.FrameActive, Image = cfg.Avatar or Icons.avatar, Parent = main,
+    }, { Corner(100) })
+    if (cfg.Avatar or Icons.avatar) == "rbxassetid://0" then
+        pcall(function()
+            av.Image = Players:GetUserThumbnailAsync(LP.UserId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size48x48)
+        end)
+    end
+    Label({ Text = cfg.User or LP.Name, Size = UDim2.fromOffset(115, 14), Position = UDim2.fromOffset(50, 460), Parent = main })
+    local till = Label({ Text = "Till:", TextColor3 = Theme.TextDisabled, Size = UDim2.fromOffset(25, 14), Position = UDim2.fromOffset(50, 475), Parent = main })
+    till.Size = UDim2.fromOffset(till.TextBounds.X + 4, 14)
+    Label({ Text = cfg.Till or "Lifetime", TextColor3 = Theme.Accent, Size = UDim2.fromOffset(110, 14),
+        Position = UDim2.fromOffset(50 + 26, 475), Parent = main })
+
+    local tabList = New("Frame", {
+        Size = UDim2.fromOffset(150, 382), Position = UDim2.fromOffset(10, 68),
+        BackgroundTransparency = 1, Parent = main,
+    }, { New("UIListLayout", { Padding = UDim.new(0, 3), SortOrder = Enum.SortOrder.LayoutOrder }) })
+    local order = 0
+    local function nextOrder() order += 1 return order end
+
+    local saveBtn = New("TextButton", {
+        Size = UDim2.fromOffset(100, 25), Position = UDim2.fromOffset(190, 20),
+        BackgroundColor3 = Theme.Button, AutoButtonColor = false, Text = "", Parent = main,
+    }, { Corner(4), Stroke() })
+    local saveIcon = Icon(Icons.save, 12, Theme.TextDisabled, { Position = UDim2.fromOffset(24, 6), Parent = saveBtn })
+    local saveTxt = Label({ Text = "Save", TextColor3 = Theme.TextDisabled, Size = UDim2.fromOffset(50, 25), Position = UDim2.fromOffset(42, 0), Parent = saveBtn })
+    saveBtn.MouseEnter:Connect(function() Tween(saveBtn, .15, { BackgroundColor3 = Theme.ButtonHovered }); saveTxt.TextColor3 = Theme.Text; saveIcon.ImageColor3 = Theme.Text end)
+    saveBtn.MouseLeave:Connect(function() Tween(saveBtn, .15, { BackgroundColor3 = Theme.Button }); saveTxt.TextColor3 = Theme.TextDisabled; saveIcon.ImageColor3 = Theme.TextDisabled end)
+    saveBtn.MouseButton1Click:Connect(function() if cfg.OnSave then cfg.OnSave(Library.Flags) end end)
+
+    local closeBtn = New("TextButton", {
+        Size = UDim2.fromOffset(24, 24), Position = UDim2.new(1, -34, 0, 18),
+        BackgroundColor3 = Theme.Button, Text = "×", Font = Theme.FontBold, TextSize = 16,
+        TextColor3 = Theme.TextDisabled, AutoButtonColor = false, Parent = main,
+    }, { Corner(4), Stroke() })
+
+    local subHolder = New("Frame", { Size = UDim2.fromOffset(240, 25), Position = UDim2.fromOffset(300, 20), BackgroundTransparency = 1, Parent = main })
+
+    local pageHolder = New("Frame", {
+        Size = UDim2.fromOffset(490, 404), Position = UDim2.fromOffset(185, 81),
+        BackgroundTransparency = 1, ClipsDescendants = true, Parent = main,
+    })
+    local fade = New("CanvasGroup", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Parent = pageHolder })
+
+    local function animatePage()
+        fade.GroupTransparency = 1
+        pageHolder.Position = UDim2.fromOffset(185, 81)
+        Tween(fade, 0.35, { GroupTransparency = 0 })
+        Tween(pageHolder, 0.35, { Position = UDim2.fromOffset(185, 76) })
+    end
+    Window.Animate = animatePage
+
+    local currentPopup = nil
+    local function openPopup(closeFn)
+        if currentPopup and currentPopup ~= closeFn then pcall(currentPopup) end
+        currentPopup = closeFn
+    end
+    local function closePopup()
+        if currentPopup then
+            local f = currentPopup
+            currentPopup = nil
+            pcall(f)
+        end
+    end
+
+    local fab = New("TextButton", {
+        Name = "Open", Size = UDim2.fromOffset(44, 44), Position = UDim2.new(1, -56, 0.5, -22),
+        BackgroundColor3 = Theme.FrameActive, Text = "V", Font = Theme.FontBold, TextSize = 18,
+        TextColor3 = Theme.Accent, AutoButtonColor = false, Visible = false, Parent = gui,
+    }, { Corner(22), Stroke(Theme.Accent, 0.5) })
+
+    local function setVisible(v)
+        closePopup()
+        main.Visible = v
+        fab.Visible = not v
+        Tween(blur, .3, { Size = v and (cfg.Blur or 12) or 0 })
+    end
+    Window.SetVisible = setVisible
+    closeBtn.MouseButton1Click:Connect(function() setVisible(false) end)
+
+    do
+        local fdrag, fstart, fpos
+        fab.InputBegan:Connect(function(i) if isPtr(i) then fdrag, fstart, fpos = true, i.Position, fab.Position end end)
+        UserInputService.InputChanged:Connect(function(i)
+            if fdrag and isMove(i) then
+                local d = i.Position - fstart
+                fab.Position = UDim2.new(fpos.X.Scale, fpos.X.Offset + d.X, fpos.Y.Scale, fpos.Y.Offset + d.Y)
+            end
+        end)
+        UserInputService.InputEnded:Connect(function(i) if isPtr(i) then fdrag = false end end)
+        fab.MouseButton1Click:Connect(function() setVisible(true) end)
+    end
+
+    do
+        local dragging, dragStart, startPos
+        local dragArea = New("Frame", { Size = UDim2.fromOffset(170, 60), BackgroundTransparency = 1, Parent = main })
+        local function begin(input)
+            if isPtr(input) then
+                dragging, dragStart, startPos = true, input.Position, main.Position
+                input.Changed:Connect(function() if input.UserInputState == Enum.UserInputState.End then dragging = false end end)
+            end
+        end
+        dragArea.InputBegan:Connect(begin)
+        topbar.InputBegan:Connect(begin)
+        UserInputService.InputChanged:Connect(function(input)
+            if dragging and isMove(input) then
+                local d = input.Position - dragStart
+                main.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + d.X, startPos.Y.Scale, startPos.Y.Offset + d.Y)
+            end
+        end)
+    end
+
+    UserInputService.InputBegan:Connect(function(input, gp)
+        if not gp and input.KeyCode == Library.ToggleKey then
+            setVisible(not main.Visible)
+        end
+    end)
+
+    function Window:AddCategory(name)
+        if order > 0 then
+            New("Frame", { Size = UDim2.fromOffset(150, 5), BackgroundTransparency = 1, LayoutOrder = nextOrder(), Parent = tabList })
+        end
+        local t = Label({ Text = name, TextTransparency = 0.5, Size = UDim2.fromOffset(150, 16),
+            LayoutOrder = nextOrder(), Parent = tabList })
+        New("UIPadding", { PaddingLeft = UDim.new(0, 10), Parent = t })
+    end
+
+    function Window:AddTab(name, icon)
+        local Tab = { Subtabs = {}, Current = nil }
+
+        local btn = New("TextButton", {
+            Size = UDim2.fromOffset(150, 25), BackgroundColor3 = Theme.FrameActive, BackgroundTransparency = 1,
+            AutoButtonColor = false, Text = "", LayoutOrder = nextOrder(), Parent = tabList,
+        }, { Corner(5) })
+        Icon(icon or "", 14, Theme.Accent, { Position = UDim2.fromOffset(10, 6), Parent = btn })
+        Label({ Text = name, Size = UDim2.fromOffset(110, 25), Position = UDim2.fromOffset(35, 0), Parent = btn })
+
+        local subBar = New("Frame", {
+            Size = UDim2.fromScale(1, 1), BackgroundColor3 = Theme.Button, Visible = false, Parent = subHolder,
+        }, { Corner(4), Stroke(), New("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, SortOrder = Enum.SortOrder.LayoutOrder }) })
+
+        Tab.Button, Tab.SubBar = btn, subBar
+
+        local function layoutSubs()
+            local n = #Tab.Subtabs
+            subBar.Visible = n > 0 and Window.CurrentTab == Tab
+            for _, s in ipairs(Tab.Subtabs) do s.Button.Size = UDim2.new(1 / math.max(n, 1), 0, 1, 0) end
+        end
+
+        function Tab:Select()
+            if Window.CurrentTab == Tab then return end
+            closePopup()
+            for _, t in ipairs(Window.Tabs) do
+                Tween(t.Button, .3, { BackgroundTransparency = 1 })
+                t.SubBar.Visible = false
+                for _, s in ipairs(t.Subtabs) do s.Page.Visible = false end
+            end
+            Window.CurrentTab = Tab
+            Tween(btn, .3, { BackgroundTransparency = 0.5 })
+            layoutSubs()
+            if Tab.Current then Tab.Current.Page.Visible = true elseif Tab.Subtabs[1] then Tab.Subtabs[1]:Select() end
+            animatePage()
+        end
+        btn.MouseButton1Click:Connect(function() Tab:Select() end)
+
+        function Tab:AddSubtab(sname)
+            local Sub = {}
+            local sb = New("TextButton", {
+                BackgroundColor3 = Theme.FrameActive, BackgroundTransparency = 1, AutoButtonColor = false,
+                Text = sname, Font = Theme.Font, TextSize = Theme.TextSize, TextColor3 = Theme.TextDisabled,
+                LayoutOrder = #Tab.Subtabs + 1, Parent = subBar,
+            }, { Corner(4) })
+
+            local page = New("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Visible = false, Parent = fade })
+            local function column(x)
+                return New("ScrollingFrame", {
+                    Size = UDim2.fromOffset(241, 404), Position = UDim2.fromOffset(x, 0),
+                    BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 0,
+                    CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, Parent = page,
+                }, { New("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }) })
+            end
+            Sub.Left, Sub.Right = column(0), column(249)
+            Sub.Button, Sub.Page = sb, page
+
+            function Sub:Select()
+                closePopup()
+                for _, s in ipairs(Tab.Subtabs) do
+                    s.Page.Visible = false
+                    Tween(s.Button, .3, { BackgroundTransparency = 1 })
+                    s.Button.TextColor3 = Theme.TextDisabled
+                end
+                Tab.Current = Sub
+                page.Visible = true
+                Tween(sb, .3, { BackgroundTransparency = 0.2 })
+                sb.TextColor3 = Theme.Text
+                animatePage()
+            end
+            sb.MouseButton1Click:Connect(function() Sub:Select() end)
+
+            function Sub:AddGroup(gname, gicon, side, height)
+                local col = (side == "Right") and Sub.Right or Sub.Left
+                local G = {}
+                local holder = New("Frame", {
+                    Size = UDim2.fromOffset(241, height or 404), BackgroundTransparency = 1,
+                    LayoutOrder = #col:GetChildren(), Parent = col,
+                })
+                local tx = 12
+                if gicon then
+                    Icon(gicon, 12, Theme.Text, { Position = UDim2.fromOffset(12, 2), ImageTransparency = 0.5, Parent = holder })
+                    tx = 28
+                end
+                Label({ Text = gname, TextTransparency = 0.5, Size = UDim2.fromOffset(200, 16), Position = UDim2.fromOffset(tx, 0), Parent = holder })
+                local box = New("Frame", {
+                    Size = UDim2.new(1, 0, 1, -20), Position = UDim2.fromOffset(0, 20),
+                    BackgroundColor3 = Theme.GroupBoxBg, BorderSizePixel = 0, Parent = holder,
+                }, { Corner(6), Stroke() })
+                local list = New("ScrollingFrame", {
+                    Size = UDim2.new(1, -24, 1, -1), Position = UDim2.fromOffset(12, 1),
+                    BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 0,
+                    CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, Parent = box,
+                }, {
+                    New("UIListLayout", { Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder }),
+                    New("UIPadding", { PaddingTop = UDim.new(0, 10), PaddingBottom = UDim.new(0, 10) }),
+                })
+                local n = 0
+                local function row(h)
+                    n += 1
+                    return New("Frame", { Size = UDim2.new(1, 0, 0, h), BackgroundTransparency = 1, LayoutOrder = n, Parent = list })
+                end
+                local function flag(f, v) if f then Library.Flags[f] = v end end
+                G.List, G.Row = list, row
+
+                function G:AddCheckbox(o)
+                    o = type(o) == "string" and { Name = o } or o
+                    local state = o.Default or false
+                    local r = row(17)
+                    local lbl = Label({ Text = o.Name, Size = UDim2.new(1, -40, 1, 0), TextColor3 = state and Theme.Text or Theme.TextDisabled, Parent = r })
+                    local sw = New("TextButton", {
+                        Size = UDim2.fromOffset(30, 17), Position = UDim2.new(1, -30, 0, 0),
+                        BackgroundColor3 = Theme.FrameInactive, AutoButtonColor = false, Text = "", Parent = r,
+                    }, { Corner(10), Stroke() })
+                    local knob = New("Frame", {
+                        Size = UDim2.fromOffset(14, 14), AnchorPoint = Vector2.new(0.5, 0.5),
+                        Position = UDim2.new(0, 8, 0.5, 0), BackgroundColor3 = Theme.TextDisabled, Parent = sw,
+                    }, { Corner(7) })
+                    local obj = {}
+                    function obj:Set(v)
+                        state = v
+                        Tween(sw, .25, { BackgroundColor3 = v and Theme.FrameActive or Theme.FrameInactive })
+                        Tween(knob, .25, { Position = UDim2.new(0, v and 22 or 8, 0.5, 0), BackgroundColor3 = v and Theme.Accent or Theme.TextDisabled })
+                        lbl.TextColor3 = v and Theme.Text or Theme.TextDisabled
+                        flag(o.Flag, v)
+                        if o.Callback then task.spawn(o.Callback, v) end
+                    end
+                    function obj:Get() return state end
+                    sw.MouseButton1Click:Connect(function() obj:Set(not state) end)
+                    if state then sw.BackgroundColor3 = Theme.FrameActive; knob.Position = UDim2.new(0, 22, 0.5, 0); knob.BackgroundColor3 = Theme.Accent end
+                    flag(o.Flag, state)
+                    return obj
+                end
+
+                function G:AddSlider(o)
+                    local min, max = o.Min or 0, o.Max or 100
+                    local val = math.clamp(o.Default or min, min, max)
+                    local suffix = o.Suffix or ""
+                    local r = row(16)
+                    Label({ Text = o.Name, TextColor3 = Theme.TextDisabled, Size = UDim2.new(1, -135, 1, 0), Parent = r })
+                    local bar = New("TextButton", {
+                        Size = UDim2.fromOffset(92, 4), Position = UDim2.new(1, -130, 0, 6),
+                        BackgroundColor3 = Theme.FrameActive, AutoButtonColor = false, Text = "", Parent = r,
+                    }, { Corner(5) })
+                    local fill = New("Frame", { Size = UDim2.new(0, 0, 1, 0), BackgroundColor3 = Theme.Accent, BorderSizePixel = 0, Parent = bar }, { Corner(5) })
+                    local grab = New("Frame", {
+                        Size = UDim2.fromOffset(12, 12), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0, -2, 0.5, 0),
+                        BackgroundColor3 = Theme.Accent, Parent = bar,
+                    }, { Corner(6) })
+                    local box = New("Frame", {
+                        Size = UDim2.fromOffset(30, 17), Position = UDim2.new(1, -30, 0, 1),
+                        BackgroundColor3 = Theme.FrameInactive, Parent = r,
+                    }, { Corner(4), Stroke() })
+                    local vt = Label({ Text = "", TextSize = 12, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1), Parent = box })
+                    local obj = {}
+                    function obj:Set(v, instant)
+                        v = math.clamp(v, min, max)
+                        if not o.Decimals then v = math.floor(v + 0.5) else v = math.floor(v * 10 ^ o.Decimals + .5) / 10 ^ o.Decimals end
+                        val = v
+                        local p = (v - min) / (max - min)
+                        local t = instant and 0 or .12
+                        Tween(fill, t, { Size = UDim2.new(p, 0, 1, 0) })
+                        Tween(grab, t, { Position = UDim2.new(p, -2, 0.5, 0) })
+                        vt.Text = tostring(v) .. suffix
+                        flag(o.Flag, v)
+                        if o.Callback then task.spawn(o.Callback, v) end
+                    end
+                    function obj:Get() return val end
+                    local sliding = false
+                    local function update(x) obj:Set(min + (max - min) * math.clamp((x - bar.AbsolutePosition.X) / bar.AbsoluteSize.X, 0, 1)) end
+                    bar.InputBegan:Connect(function(i) if isPtr(i) then sliding = true; update(i.Position.X) end end)
+                    UserInputService.InputEnded:Connect(function(i) if isPtr(i) then sliding = false end end)
+                    UserInputService.InputChanged:Connect(function(i)
+                        if sliding and isMove(i) then update(i.Position.X) end
+                    end)
+                    obj:Set(val, true)
+                    return obj
+                end
+
+                function G:AddDropdown(o)
+                    local items = o.Items or {}
+                    local sel = o.Default or items[1]
+                    local r = row(20)
+                    r.ZIndex = 5
+                    Label({ Text = o.Name, TextColor3 = Theme.TextDisabled, Size = UDim2.new(1, -135, 1, 0), Parent = r })
+                    local box = New("TextButton", {
+                        Size = UDim2.fromOffset(130, 20), Position = UDim2.new(1, -130, 0, 0),
+                        BackgroundColor3 = Theme.FrameInactive, AutoButtonColor = false, Text = "", Parent = r,
+                    }, { Corner(3), Stroke() })
+                    local pv = Label({ Text = tostring(sel or ""), TextColor3 = Theme.TextDisabled, ClipsDescendants = true,
+                        Size = UDim2.new(1, -24, 1, 0), Position = UDim2.fromOffset(4, 0), Parent = box })
+                    Label({ Text = "▼", TextSize = 9, TextXAlignment = Enum.TextXAlignment.Center,
+                        Size = UDim2.fromOffset(14, 20), Position = UDim2.new(1, -17, 0, 0), Parent = box })
+
+                    local popup = New("ScrollingFrame", {
+                        Visible = false, ZIndex = 50, Size = UDim2.fromOffset(130, 0),
+                        BackgroundColor3 = Theme.FrameInactive, BackgroundTransparency = 0.1, BorderSizePixel = 0,
+                        ScrollBarThickness = 2, ScrollBarImageColor3 = Theme.Accent,
+                        CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, Parent = gui,
+                    }, { Corner(3), Stroke(), New("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder }) })
+                    local obj, open = {}, false
+                    local function build()
+                        for _, c in ipairs(popup:GetChildren()) do if c:IsA("TextButton") then c:Destroy() end end
+                        for i, it in ipairs(items) do
+                            local b = New("TextButton", {
+                                Size = UDim2.new(1, 0, 0, 20), BackgroundColor3 = Theme.FrameActive,
+                                BackgroundTransparency = (it == sel) and 0.3 or 1, AutoButtonColor = false, ZIndex = 51,
+                                Text = "  " .. tostring(it), Font = Theme.Font, TextSize = Theme.TextSize,
+                                TextColor3 = (it == sel) and Theme.Text or Theme.TextDisabled,
+                                TextXAlignment = Enum.TextXAlignment.Left, LayoutOrder = i, Parent = popup,
+                            })
+                            b.MouseEnter:Connect(function() if it ~= sel then b.TextColor3 = Theme.Text end end)
+                            b.MouseLeave:Connect(function() if it ~= sel then b.TextColor3 = Theme.TextDisabled end end)
+                            b.MouseButton1Click:Connect(function() obj:Set(it); obj:Close() end)
+                        end
+                    end
+                    function obj:Close()
+                        open = false
+                        Tween(popup, .15, { Size = UDim2.fromOffset(130, 0) }).Completed:Connect(function() if not open then popup.Visible = false end end)
+                    end
+                    function obj:Open()
+                        openPopup(function() obj:Close() end)
+                        open = true
+                        build()
+                        local ap = box.AbsolutePosition
+                        local vp = workspace.CurrentCamera.ViewportSize
+                        local h = math.min(math.max(#items, 1), 8) * 20
+                        popup.Position = UDim2.fromOffset(
+                            math.clamp(ap.X, 8, vp.X - 138),
+                            math.clamp(ap.Y + 22, 8, vp.Y - h - 8)
+                        )
+                        popup.Visible = true
+                        Tween(popup, .2, { Size = UDim2.fromOffset(130, h) })
+                    end
+                    function obj:Set(v)
+                        sel = v; pv.Text = tostring(v or "")
+                        flag(o.Flag, v)
+                        if o.Callback then task.spawn(o.Callback, v) end
+                    end
+                    function obj:Refresh(newItems)
+                        items = newItems or {}
+                        if sel == nil then sel = items[1] end
+                        pv.Text = tostring(sel or "")
+                        if open then build() end
+                    end
+                    function obj:Get() return sel end
+                    box.MouseEnter:Connect(function() Tween(box, .2, { BackgroundColor3 = Theme.FrameInactive:Lerp(Theme.FrameActive, .5) }) end)
+                    box.MouseLeave:Connect(function() Tween(box, .2, { BackgroundColor3 = Theme.FrameInactive }) end)
+                    UserInputService.InputBegan:Connect(function(i)
+                        if i.UserInputType ~= Enum.UserInputType.MouseButton1
+                            and i.UserInputType ~= Enum.UserInputType.Touch then return end
+                        if not isShown(box) then return end
+                        local m = i.Position
+                        if inRect(m, box.AbsolutePosition, box.AbsoluteSize) then
+                            if open then obj:Close() else obj:Open() end
+                            return
+                        end
+                        if open and not inRect(m, popup.AbsolutePosition, popup.AbsoluteSize) then
+                            obj:Close()
+                        end
+                    end)
+                    flag(o.Flag, sel)
+                    return obj
+                end
+                G.AddCombo = G.AddDropdown
+
+                function G:AddTextbox(o)
+                    local r = row(20)
+                    Label({ Text = o.Name, TextColor3 = Theme.TextDisabled, Size = UDim2.new(1, -135, 1, 0), Parent = r })
+                    local frame = New("Frame", {
+                        Size = UDim2.fromOffset(130, 20), Position = UDim2.new(1, -130, 0, 0),
+                        BackgroundColor3 = Theme.FrameInactive, Parent = r,
+                    }, { Corner(3), Stroke() })
+                    local tb = New("TextBox", {
+                        Size = UDim2.new(1, -8, 1, 0), Position = UDim2.fromOffset(4, 0), BackgroundTransparency = 1,
+                        Text = o.Default or "", PlaceholderText = o.Placeholder or "", ClearTextOnFocus = false,
+                        Font = Theme.Font, TextSize = Theme.TextSize, TextColor3 = Theme.Text,
+                        PlaceholderColor3 = Theme.TextDisabled, TextXAlignment = Enum.TextXAlignment.Left,
+                        ClipsDescendants = true, Parent = frame,
+                    })
+                    tb.FocusLost:Connect(function(enter)
+                        flag(o.Flag, tb.Text)
+                        if o.Callback then task.spawn(o.Callback, tb.Text, enter) end
+                    end)
+                    flag(o.Flag, tb.Text)
+                    return { Set = function(_, v) tb.Text = v; flag(o.Flag, v) end, Get = function() return tb.Text end }
+                end
+
+                function G:AddColorPicker(o)
+                    local h, s, v = (o.Default or Color3.new(1, 1, 1)):ToHSV()
+                    local alpha = o.Alpha or 1
+                    local r = row(16)
+                    Label({ Text = o.Name, TextColor3 = Theme.TextDisabled, Size = UDim2.new(1, -30, 1, 0), Parent = r })
+                    local prev = New("TextButton", {
+                        Size = UDim2.fromOffset(16, 16), Position = UDim2.new(1, -16, 0, 0),
+                        BackgroundColor3 = Color3.fromHSV(h, s, v), AutoButtonColor = false, Text = "", Parent = r,
+                    }, { Corner(8) })
+
+                    local pop = New("Frame", {
+                        Visible = false, ZIndex = 60, Size = UDim2.fromOffset(180, 214),
+                        BackgroundColor3 = Theme.FrameInactive, Parent = gui,
+                    }, { Corner(4), Stroke() })
+                    local sv = New("ImageButton", {
+                        ZIndex = 61, Size = UDim2.fromOffset(164, 164), Position = UDim2.fromOffset(8, 8),
+                        BackgroundColor3 = Color3.fromHSV(h, 1, 1), AutoButtonColor = false, Image = "", Parent = pop,
+                    }, { Corner(4) })
+                    New("Frame", { ZIndex = 62, Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(1, 1, 1), Parent = sv }, {
+                        Corner(4), New("UIGradient", { Transparency = NumberSequence.new(0, 1) }) })
+                    New("Frame", { ZIndex = 63, Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), Parent = sv }, {
+                        Corner(4), New("UIGradient", { Rotation = 90, Transparency = NumberSequence.new(1, 0) }) })
+                    local svKnob = New("Frame", { ZIndex = 64, Size = UDim2.fromOffset(8, 8), AnchorPoint = Vector2.new(.5, .5),
+                        BackgroundTransparency = 1, Parent = sv }, { Corner(4), Stroke(Color3.new(1, 1, 1), 0) })
+
+                    local hue = New("ImageButton", {
+                        ZIndex = 61, Size = UDim2.fromOffset(164, 8), Position = UDim2.fromOffset(8, 178),
+                        BackgroundColor3 = Color3.new(1, 1, 1), AutoButtonColor = false, Image = "", Parent = pop,
+                    }, { Corner(4), New("UIGradient", { Color = ColorSequence.new({
+                        ColorSequenceKeypoint.new(0, Color3.fromHSV(0, 1, 1)), ColorSequenceKeypoint.new(1 / 6, Color3.fromHSV(1 / 6, 1, 1)),
+                        ColorSequenceKeypoint.new(2 / 6, Color3.fromHSV(2 / 6, 1, 1)), ColorSequenceKeypoint.new(3 / 6, Color3.fromHSV(3 / 6, 1, 1)),
+                        ColorSequenceKeypoint.new(4 / 6, Color3.fromHSV(4 / 6, 1, 1)), ColorSequenceKeypoint.new(5 / 6, Color3.fromHSV(5 / 6, 1, 1)),
+                        ColorSequenceKeypoint.new(1, Color3.fromHSV(1, 1, 1)) }) }) })
+                    local hueKnob = New("Frame", { ZIndex = 62, Size = UDim2.fromOffset(12, 12), AnchorPoint = Vector2.new(.5, .5),
+                        Position = UDim2.new(h, 0, .5, 0), BackgroundColor3 = Color3.fromHSV(h, 1, 1), Parent = hue }, { Corner(6) })
+
+                    local abar = New("ImageButton", {
+                        ZIndex = 61, Size = UDim2.fromOffset(164, 8), Position = UDim2.fromOffset(8, 196),
+                        BackgroundColor3 = Color3.fromHSV(h, s, v), AutoButtonColor = false, Image = "", Parent = pop,
+                    }, { Corner(3), New("UIGradient", { Transparency = NumberSequence.new(1, 0) }) })
+                    local aKnob = New("Frame", { ZIndex = 62, Size = UDim2.fromOffset(12, 12), AnchorPoint = Vector2.new(.5, .5),
+                        Position = UDim2.new(alpha, 0, .5, 0), BackgroundColor3 = Color3.fromHSV(h, s, v), Parent = abar }, { Corner(6) })
+
+                    local obj = {}
+                    local function refresh()
+                        local c = Color3.fromHSV(h, s, v)
+                        prev.BackgroundColor3 = c
+                        sv.BackgroundColor3 = Color3.fromHSV(h, 1, 1)
+                        svKnob.Position = UDim2.fromScale(s, 1 - v)
+                        hueKnob.Position = UDim2.new(h, 0, .5, 0); hueKnob.BackgroundColor3 = Color3.fromHSV(h, 1, 1)
+                        abar.BackgroundColor3 = c; aKnob.Position = UDim2.new(alpha, 0, .5, 0); aKnob.BackgroundColor3 = c
+                        flag(o.Flag, c)
+                        if o.Callback then task.spawn(o.Callback, c, alpha) end
+                    end
+                    function obj:Set(c, a) h, s, v = c:ToHSV(); alpha = a or alpha; refresh() end
+                    function obj:Get() return Color3.fromHSV(h, s, v), alpha end
+
+                    local mode
+                    local function drag(pos)
+                        if mode == "sv" then
+                            s = math.clamp((pos.X - sv.AbsolutePosition.X) / sv.AbsoluteSize.X, 0, 1)
+                            v = 1 - math.clamp((pos.Y - sv.AbsolutePosition.Y) / sv.AbsoluteSize.Y, 0, 1)
+                        elseif mode == "h" then
+                            h = math.clamp((pos.X - hue.AbsolutePosition.X) / hue.AbsoluteSize.X, 0, 0.999)
+                        elseif mode == "a" then
+                            alpha = math.clamp((pos.X - abar.AbsolutePosition.X) / abar.AbsoluteSize.X, 0, 1)
+                        end
+                        refresh()
+                    end
+                    for el, m in pairs({ [sv] = "sv", [hue] = "h", [abar] = "a" }) do
+                        el.InputBegan:Connect(function(i) if isPtr(i) then mode = m; drag(i.Position) end end)
+                    end
+                    UserInputService.InputChanged:Connect(function(i) if mode and isMove(i) then drag(i.Position) end end)
+                    UserInputService.InputEnded:Connect(function(i) if isPtr(i) then mode = nil end end)
+
+                    local function closePop() pop.Visible = false end
+                    local function openPop()
+                        openPopup(closePop)
+                        local ap = prev.AbsolutePosition
+                        local vp = workspace.CurrentCamera.ViewportSize
+                        pop.Position = UDim2.fromOffset(
+                            math.clamp(ap.X + 24, 8, vp.X - 188),
+                            math.clamp(ap.Y, 8, vp.Y - 222)
+                        )
+                        pop.Visible = true
+                    end
+
+                    UserInputService.InputBegan:Connect(function(i)
+                        if i.UserInputType ~= Enum.UserInputType.MouseButton1
+                            and i.UserInputType ~= Enum.UserInputType.Touch then return end
+                        if not isShown(prev) then return end
+                        local m = i.Position
+                        local b, bs = prev.AbsolutePosition, prev.AbsoluteSize
+                        if inRect(m, b - Vector2.new(3, 3), bs + Vector2.new(6, 6)) then
+                            if pop.Visible then closePop() else openPop() end
+                            return
+                        end
+                        if pop.Visible and not inRect(m, pop.AbsolutePosition, pop.AbsoluteSize) then
+                            closePop()
+                        end
+                    end)
+                    refresh()
+                    return obj
+                end
+
+                function G:AddButton(o)
+                    o = type(o) == "string" and { Name = o } or o
+                    local r = row(25)
+                    local b = New("TextButton", {
+                        Size = UDim2.fromScale(1, 1), BackgroundColor3 = Theme.Button, AutoButtonColor = false,
+                        Text = o.Name, Font = Theme.Font, TextSize = Theme.TextSize, TextColor3 = Theme.TextDisabled, Parent = r,
+                    }, { Corner(4), Stroke() })
+                    b.MouseEnter:Connect(function() Tween(b, .15, { BackgroundColor3 = Theme.ButtonHovered }); b.TextColor3 = Theme.Text end)
+                    b.MouseLeave:Connect(function() Tween(b, .15, { BackgroundColor3 = Theme.Button }); b.TextColor3 = Theme.TextDisabled end)
+                    b.MouseButton1Down:Connect(function() Tween(b, .1, { BackgroundColor3 = Theme.ButtonActive }) end)
+                    b.MouseButton1Up:Connect(function() Tween(b, .1, { BackgroundColor3 = Theme.ButtonHovered }) end)
+                    b.MouseButton1Click:Connect(function() if o.Callback then task.spawn(o.Callback) end end)
+                    return b
+                end
+
+                function G:AddSeparator()
+                    local r = row(1)
+                    r.BackgroundColor3 = Theme.Border; r.BackgroundTransparency = 0.94; r.BorderSizePixel = 0
+                end
+
+                function G:AddLabel(text, color)
+                    local r = row(14)
+                    return Label({ Text = text, TextColor3 = color or Theme.TextDisabled, Size = UDim2.fromScale(1, 1), Parent = r })
+                end
+
+                function G:AddParagraph(text, color)
+                    n += 1
+                    local r = New("Frame", {
+                        Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y,
+                        BackgroundTransparency = 1, LayoutOrder = n, Parent = list,
+                    })
+                    return Label({
+                        Text = text, TextWrapped = true, TextColor3 = color or Theme.TextDisabled,
+                        Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y,
+                        TextSize = 11, Parent = r,
+                    })
+                end
+
+                return G
+            end
+
+            table.insert(Tab.Subtabs, Sub)
+            layoutSubs()
+            if Window.CurrentTab == Tab and not Tab.Current then Sub:Select() end
+            return Sub
+        end
+
+        function Tab:AddGroup(...)
+            Tab._default = Tab._default or Tab:AddSubtab("General")
+            return Tab._default:AddGroup(...)
+        end
+
+        table.insert(Window.Tabs, Tab)
+        if not Window.CurrentTab then Tab:Select() end
+        return Tab
+    end
+
+    function Window:Destroy()
+        blur:Destroy()
+        gui:Destroy()
+    end
+
+    return Window
+end
+
+--============================================================
+-- HELPERS
+--============================================================
+local function holdBtn(b, down, up)
+    b.InputBegan:Connect(function(i) if isPtr(i) then down() end end)
+    b.InputEnded:Connect(function(i) if isPtr(i) then up() end end)
+end
+
+local function getRoot()
+    local c = LP.Character
+    return c and c:FindFirstChild("HumanoidRootPart")
+end
+
+local function getHum()
+    local c = LP.Character
+    return c and c:FindFirstChildOfClass("Humanoid")
+end
+
+local function tpToPos(pos)
+    local root = getRoot()
+    if root then root.CFrame = CFrame.new(pos) end
+end
+
+--============================================================
+-- LOGICA HITBOX
+--============================================================
+local hbParts = {}
+local scaled = {}
+local espObjs = {}
+
+local function bodyOf(char)
+    return char:FindFirstChild("Torso")
+        or char:FindFirstChild("UpperTorso")
+        or char:FindFirstChild("HumanoidRootPart")
+end
+
+local function scalePartOf(char)
+    return char:FindFirstChild("HumanoidRootPart") or bodyOf(char)
 end
 
 local function teamAllowed(plr)
@@ -97,750 +956,36 @@ local function teamAllowed(plr)
     return v
 end
 
-local function sameTeam(plr)
-    return LP.Team ~= nil and plr.Team == LP.Team
-end
-
-local function bodyOf(char)
-    return char:FindFirstChild("Torso") or char:FindFirstChild("UpperTorso") or char:FindFirstChild("HumanoidRootPart")
-end
-
---=========================== BASE UI =========================
-local Theme = {
-    panel = Color3.fromRGB(20, 23, 28), item = Color3.fromRGB(28, 32, 39),
-    stroke = Color3.fromRGB(46, 52, 62), accent = Color3.fromRGB(0, 235, 130),
-    text = Color3.fromRGB(230, 235, 240), dim = Color3.fromRGB(138, 146, 158),
-}
-
-local gui = Instance.new("ScreenGui")
-gui.Name = "XionyxHub"
-gui.ResetOnSpawn = false
-gui.IgnoreGuiInset = true
-gui.DisplayOrder = 999
-gui.ZIndexBehavior = Enum.ZIndexBehavior.Global
-local guiOk = pcall(function() gui.Parent = gethui() end)
-if not guiOk or not gui.Parent then
-    gui.Parent = LP:WaitForChild("PlayerGui")
-end
-
-local function New(class, props, children)
-    local o = Instance.new(class)
-    for k, v in pairs(props or {}) do
-        if k ~= "Parent" then
-            o[k] = v
+local function teamNames()
+    local seen, list = {}, {}
+    for _, t in ipairs(Teams:GetChildren()) do
+        if t:IsA("Team") and not seen[t.Name] then
+            seen[t.Name] = true
+            list[#list + 1] = t.Name
         end
     end
-    if typeof(children) == "Instance" then
-        children.Parent = o
-    elseif type(children) == "table" then
-        for _, c in ipairs(children) do
-            if c then
-                c.Parent = o
-            end
+    for _, plr in ipairs(Players:GetPlayers()) do
+        local tn = plr.Team and plr.Team.Name
+        if tn and not seen[tn] then
+            seen[tn] = true
+            list[#list + 1] = tn
         end
     end
-    if props and props.Parent then
-        o.Parent = props.Parent
-    end
-    return o
+    table.sort(list)
+    return list
 end
 
-local function Corner(o, r)
-    local c = Instance.new("UICorner")
-    c.CornerRadius = UDim.new(0, r or 6)
-    c.Parent = o
-    return c
-end
-
-local function Stroke(o, color, trans)
-    local s = Instance.new("UIStroke")
-    s.Color = color or Theme.stroke
-    s.Thickness = 1
-    s.Transparency = trans or 0
-    s.Parent = o
-    return s
-end
-
-local root = New("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1 }, gui)
-
-local panel = New("Frame", {
-    Size = UDim2.fromOffset(320, 480),
-    Position = UDim2.new(0.5, -160, 0.5, -240),
-    BackgroundColor3 = Theme.panel, BorderSizePixel = 0,
-}, root)
-Corner(panel, 10)
-Stroke(panel)
-
-local uiScale = New("UIScale", {}, panel)
-local function fit()
-    local cam = workspace.CurrentCamera
-    local vp = cam and cam.ViewportSize or Vector2.new(1280, 720)
-    uiScale.Scale = math.clamp(math.min(vp.X / 360, vp.Y / 620), 0.7, 1.15)
-end
-fit()
-if workspace.CurrentCamera then
-    workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(fit)
-end
-
-local top = New("Frame", { Size = UDim2.new(1, 0, 0, 40), BackgroundTransparency = 1 }, panel)
-New("TextLabel", {
-    Size = UDim2.new(1, -90, 1, 0), Position = UDim2.fromOffset(12, 0),
-    BackgroundTransparency = 1, Font = Enum.Font.GothamBold, TextSize = 13,
-    TextColor3 = Theme.accent, TextXAlignment = Enum.TextXAlignment.Left, Text = "PRISON LIFE HUB",
-}, top)
-New("TextLabel", {
-    Size = UDim2.fromOffset(76, 40), Position = UDim2.new(1, -78, 0, 0),
-    BackgroundTransparency = 1, Font = Enum.Font.Gotham, TextSize = 9,
-    TextColor3 = Theme.dim, TextXAlignment = Enum.TextXAlignment.Right, Text = "xionyx_12 ",
-}, top)
-
-local closeBtn = New("TextButton", {
-    Size = UDim2.fromOffset(26, 26), Position = UDim2.new(1, -32, 0, 7),
-    BackgroundColor3 = Theme.item, Text = "x", Font = Enum.Font.GothamBold,
-    TextSize = 15, TextColor3 = Theme.text, AutoButtonColor = false,
-}, panel)
-Corner(closeBtn, 5)
-
-local tabBar = New("Frame", {
-    Size = UDim2.new(1, -20, 0, 26), Position = UDim2.fromOffset(10, 42),
-    BackgroundTransparency = 1,
-}, panel)
-New("UIListLayout", {
-    FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 4),
-    SortOrder = Enum.SortOrder.LayoutOrder,
-}, tabBar)
-
-local holder = New("Frame", {
-    Size = UDim2.new(1, -20, 1, -114), Position = UDim2.fromOffset(10, 74),
-    BackgroundTransparency = 1, ClipsDescendants = true,
-}, panel)
-
-local pages = {}
-local closePopupFn = nil
-
-local function closePopup()
-    if closePopupFn then
-        pcall(closePopupFn)
-        closePopupFn = nil
+local function initTeams()
+    for _, name in ipairs(teamNames()) do
+        if HB.teams[name] == nil then
+            HB.teams[name] = (LP.Team == nil or name ~= LP.Team.Name)
+        end
     end
 end
-
-local function makePage(text, tabOrder)
-    local btn = New("TextButton", {
-        Size = UDim2.fromOffset(34, 26), BackgroundColor3 = Theme.item,
-        Font = Enum.Font.GothamBold, TextSize = 8, Text = text,
-        TextColor3 = Theme.dim, AutoButtonColor = false, LayoutOrder = tabOrder,
-    }, tabBar)
-    Corner(btn, 5)
-
-    local page = New("Frame", {
-        Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1,
-        Visible = false, ClipsDescendants = true,
-    }, holder)
-    local content = New("Frame", { Size = UDim2.new(1, 0, 0, 0), BackgroundTransparency = 1 }, page)
-    local column = New("Frame", { Size = UDim2.new(1, 0, 0, 0), BackgroundTransparency = 1 }, content)
-    New("UIListLayout", { Padding = UDim.new(0, 5), SortOrder = Enum.SortOrder.LayoutOrder }, column)
-
-    local t = { btn = btn, page = page, content = content, col = column }
-
-    function t.Clamp()
-        local maxOff = math.min(0, page.AbsoluteSize.Y - content.Size.Y.Offset)
-        local y = content.Position.Y.Offset
-        if y > 0 then y = 0 end
-        if y < maxOff then y = maxOff end
-        content.Position = UDim2.fromOffset(0, y)
-    end
-
-    local dragging = false
-    local startY = 0
-    local startPos = 0
-    page.InputBegan:Connect(function(i)
-        if isPtr(i) then
-            dragging = true
-            startY = i.Position.Y
-            startPos = content.Position.Y.Offset
-        end
-    end)
-    UIS.InputChanged:Connect(function(i)
-        if dragging and isMove(i) then
-            content.Position = UDim2.fromOffset(0, startPos + (i.Position.Y - startY))
-            t.Clamp()
-        end
-    end)
-    UIS.InputEnded:Connect(function(i)
-        if isPtr(i) then
-            dragging = false
-        end
-    end)
-
-    btn.MouseButton1Click:Connect(function()
-        closePopup()
-        for _, o in pairs(pages) do
-            o.page.Visible = false
-            o.btn.BackgroundColor3 = Theme.item
-            o.btn.TextColor3 = Theme.dim
-        end
-        page.Visible = true
-        btn.BackgroundColor3 = Theme.accent
-        btn.TextColor3 = Theme.panel
-        content.Position = UDim2.fromOffset(0, 0)
-        t.Clamp()
-    end)
-
-    pages[text] = t
-    return t
-end
-
-local counter = 0
-local function nextOrder()
-    counter = counter + 1
-    return counter
-end
-
-local function row(parent, h)
-    return New("Frame", {
-        Size = UDim2.new(1, 0, 0, h), BackgroundTransparency = 1,
-        LayoutOrder = nextOrder(),
-    }, parent)
-end
-
-local function label(parent, text, color, size)
-    return New("TextLabel", {
-        Size = UDim2.new(1, 0, 0, 14), BackgroundTransparency = 1,
-        Font = Enum.Font.Gotham, TextSize = size or 9,
-        TextColor3 = color or Theme.dim, TextXAlignment = Enum.TextXAlignment.Left,
-        Text = text, LayoutOrder = nextOrder(),
-    }, parent)
-end
-
-local function heading(parent, text)
-    local l = label(parent, text, Theme.accent, 10)
-    l.Font = Enum.Font.GothamBold
-    return l
-end
-
-local function toggle(parent, text, def, cb)
-    local state = def
-    local r = row(parent, 30)
-    r.BackgroundColor3 = Theme.item
-    Corner(r, 5)
-    Stroke(r)
-
-    local lbl = New("TextLabel", {
-        Size = UDim2.new(1, -52, 1, 0), Position = UDim2.fromOffset(9, 0),
-        BackgroundTransparency = 1, Font = Enum.Font.Gotham, TextSize = 10,
-        TextColor3 = Theme.text, TextXAlignment = Enum.TextXAlignment.Left, Text = text,
-    }, r)
-
-    local sw = New("TextButton", {
-        Size = UDim2.fromOffset(30, 16), Position = UDim2.new(1, -38, 0.5, -8),
-        BackgroundColor3 = Theme.stroke, Text = "", AutoButtonColor = false,
-    }, r)
-    Corner(sw, 8)
-
-    local knob = New("Frame", {
-        Size = UDim2.fromOffset(12, 12), Position = UDim2.fromOffset(2, 2),
-        BackgroundColor3 = Theme.dim,
-    }, sw)
-    Corner(knob, 6)
-
-    local obj = {}
-
-    function obj.Set(_, v)
-        state = v
-        sw.BackgroundColor3 = v and Theme.accent or Theme.stroke
-        knob.Position = UDim2.fromOffset(v and 16 or 2, 2)
-        knob.BackgroundColor3 = v and Theme.panel or Theme.dim
-        lbl.TextColor3 = v and Theme.text or Theme.dim
-        if cb then
-            pcall(cb, v)
-        end
-    end
-
-    function obj.Get()
-        return state
-    end
-
-    sw.MouseButton1Click:Connect(function()
-        obj:Set(not state)
-    end)
-
-    obj:Set(def)
-    return obj
-end
-
-local function slider(parent, text, min, max, def, dec, cb)
-    local val = def
-    local r = row(parent, 38)
-    r.BackgroundColor3 = Theme.item
-    Corner(r, 5)
-    Stroke(r)
-
-    New("TextLabel", {
-        Size = UDim2.new(1, -80, 0, 15), Position = UDim2.fromOffset(9, 3),
-        BackgroundTransparency = 1, Font = Enum.Font.Gotham, TextSize = 9,
-        TextColor3 = Theme.text, TextXAlignment = Enum.TextXAlignment.Left, Text = text,
-    }, r)
-
-    local vt = New("TextLabel", {
-        Size = UDim2.fromOffset(60, 15), Position = UDim2.new(1, -70, 0, 3),
-        BackgroundTransparency = 1, Font = Enum.Font.GothamBold, TextSize = 9,
-        TextColor3 = Theme.accent, TextXAlignment = Enum.TextXAlignment.Right, Text = "",
-    }, r)
-
-    local track = New("Frame", {
-        Size = UDim2.new(1, -18, 0, 5), Position = UDim2.new(0, 9, 1, -13),
-        BackgroundColor3 = Theme.stroke,
-    }, r)
-    Corner(track, 3)
-
-    local fill = New("Frame", { Size = UDim2.new(0, 0, 1, 0), BackgroundColor3 = Theme.accent }, track)
-    Corner(fill, 3)
-
-    local function fmt(v)
-        if dec == 0 then
-            return tostring(math.floor(v + 0.5))
-        end
-        return string.format("%." .. dec .. "f", v)
-    end
-
-    local function paint()
-        fill.Size = UDim2.new((val - min) / (max - min), 0, 1, 0)
-        vt.Text = fmt(val)
-    end
-
-    local obj = {}
-
-    function obj.Set(_, v)
-        val = math.clamp(v, min, max)
-        paint()
-        if cb then
-            pcall(cb, val)
-        end
-    end
-
-    function obj.Get()
-        return val
-    end
-
-    local sliding = false
-    local function fromX(x)
-        local w = track.AbsoluteSize.X
-        if w > 0 then
-            obj:Set(min + ((x - track.AbsolutePosition.X) / w) * (max - min))
-        end
-    end
-
-    track.InputBegan:Connect(function(i)
-        if isPtr(i) then
-            sliding = true
-            fromX(i.Position.X)
-        end
-    end)
-    UIS.InputChanged:Connect(function(i)
-        if sliding and isMove(i) then
-            fromX(i.Position.X)
-        end
-    end)
-    UIS.InputEnded:Connect(function(i)
-        if isPtr(i) then
-            sliding = false
-        end
-    end)
-
-    paint()
-    if cb then
-        pcall(cb, val)
-    end
-    return obj
-end
-
-local function button(parent, text, cb, color)
-    local b = New("TextButton", {
-        Size = UDim2.new(1, 0, 0, 28), BackgroundColor3 = Theme.item,
-        Font = Enum.Font.GothamBold, TextSize = 10,
-        TextColor3 = color or Theme.text, Text = text, AutoButtonColor = false,
-        LayoutOrder = nextOrder(),
-    }, parent)
-    Corner(b, 5)
-    Stroke(b)
-    b.MouseButton1Click:Connect(function()
-        if cb then
-            pcall(cb)
-        end
-    end)
-    return b
-end
-
-local function dropdown(parent, text, optionsFn, onPick)
-    local r = row(parent, 28)
-    r.BackgroundColor3 = Theme.item
-    Corner(r, 5)
-    Stroke(r)
-    New("TextLabel", {
-        Size = UDim2.new(1, -22, 1, 0), Position = UDim2.fromOffset(9, 0),
-        BackgroundTransparency = 1, Font = Enum.Font.Gotham, TextSize = 10,
-        TextColor3 = Theme.text, TextXAlignment = Enum.TextXAlignment.Left, Text = text,
-    }, r)
-    New("TextLabel", {
-        Size = UDim2.fromOffset(18, 28), Position = UDim2.new(1, -20, 0, 0),
-        BackgroundTransparency = 1, Font = Enum.Font.GothamBold, TextSize = 11,
-        TextColor3 = Theme.accent, Text = "v",
-    }, r)
-
-    local pop = New("Frame", {
-        Visible = false, Size = UDim2.fromOffset(150, 40), BackgroundColor3 = Theme.panel,
-        BorderSizePixel = 0, ZIndex = 40,
-    }, gui)
-    Corner(pop, 6)
-    Stroke(pop, Theme.accent)
-
-    local function close()
-        pop.Visible = false
-    end
-    closePopupFn = close
-
-    r.MouseButton1Click:Connect(function()
-        local opts = optionsFn() or {}
-        if #opts == 0 then
-            opts = { "-" }
-        end
-        for _, c in ipairs(pop:GetChildren()) do
-            if c:IsA("TextButton") then
-                c:Destroy()
-            end
-        end
-        local h = math.min(#opts * 24 + 8, 220)
-        pop.Size = UDim2.fromOffset(150, h)
-        local ap = r.AbsolutePosition
-        local vp = workspace.CurrentCamera.ViewportSize
-        pop.Position = UDim2.fromOffset(
-            math.clamp(ap.X, 8, math.max(8, vp.X - 158)),
-            math.clamp(ap.Y + 30, 8, math.max(8, vp.Y - h - 8))
-        )
-        for i, name in ipairs(opts) do
-            local b = New("TextButton", {
-                Size = UDim2.new(1, -10, 0, 22), Position = UDim2.fromOffset(5, 4 + (i - 1) * 24),
-                BackgroundColor3 = Theme.item, Font = Enum.Font.Gotham, TextSize = 9,
-                TextColor3 = Theme.text, Text = name, AutoButtonColor = false, ZIndex = 41,
-            }, pop)
-            Corner(b, 4)
-            b.MouseButton1Click:Connect(function()
-                pcall(onPick, name)
-                close()
-            end)
-        end
-        pop.Visible = true
-    end)
-
-    UIS.InputBegan:Connect(function(i)
-        if not isPtr(i) or not pop.Visible then
-            return
-        end
-        if inRect(i.Position, pop.AbsolutePosition, pop.AbsoluteSize) then
-            return
-        end
-        if inRect(i.Position, r.AbsolutePosition, r.AbsoluteSize) then
-            return
-        end
-        close()
-    end)
-end
-
-local function colorRow(parent, text, getColor, setColor)
-    local r = row(parent, 30)
-    r.BackgroundColor3 = Theme.item
-    Corner(r, 5)
-    Stroke(r)
-
-    New("TextLabel", {
-        Size = UDim2.new(1, -50, 1, 0), Position = UDim2.fromOffset(9, 0),
-        BackgroundTransparency = 1, Font = Enum.Font.Gotham, TextSize = 10,
-        TextColor3 = Theme.text, TextXAlignment = Enum.TextXAlignment.Left, Text = text,
-    }, r)
-
-    local prev = New("Frame", {
-        Size = UDim2.fromOffset(24, 16), Position = UDim2.new(1, -32, 0.5, -8),
-        BackgroundColor3 = getColor(),
-    }, r)
-    Corner(prev, 4)
-    Stroke(prev)
-
-    local pop = New("Frame", {
-        Visible = false, Size = UDim2.fromOffset(190, 130), BackgroundColor3 = Theme.panel,
-        BorderSizePixel = 0, ZIndex = 40,
-    }, gui)
-    Corner(pop, 6)
-    Stroke(pop, Theme.accent)
-
-    local h, s, v = getColor():ToHSV()
-
-    local function apply()
-        local c = Color3.fromHSV(h, s, v)
-        prev.BackgroundColor3 = c
-        pcall(setColor, c)
-    end
-
-    local pad = New("Frame", {
-        Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1,
-    }, pop)
-    New("UIPadding", {
-        PaddingTop = UDim.new(0, 6), PaddingBottom = UDim.new(0, 6),
-        PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6),
-    }, pad)
-    New("UIListLayout", { Padding = UDim.new(0, 4) }, pad)
-
-    local function inner(txt, min, max, def, setter)
-        local rr = New("Frame", { Size = UDim2.new(1, 0, 0, 30), BackgroundColor3 = Theme.item }, pad)
-        Corner(rr, 4)
-        New("TextLabel", {
-            Size = UDim2.new(1, 0, 0, 12), Position = UDim2.fromOffset(6, 2),
-            BackgroundTransparency = 1, Font = Enum.Font.Gotham, TextSize = 8,
-            TextColor3 = Theme.dim, TextXAlignment = Enum.TextXAlignment.Left, Text = txt,
-        }, rr)
-        local tr = New("Frame", {
-            Size = UDim2.new(1, -12, 0, 5), Position = UDim2.new(0, 6, 1, -10),
-            BackgroundColor3 = Theme.stroke,
-        }, rr)
-        Corner(tr, 3)
-        local fl = New("Frame", { Size = UDim2.new(0, 0, 1, 0), BackgroundColor3 = Theme.accent }, tr)
-        Corner(fl, 3)
-
-        local val = def
-        local function paint()
-            fl.Size = UDim2.new((val - min) / (max - min), 0, 1, 0)
-        end
-        paint()
-
-        local sliding = false
-        local function fromX(x)
-            local w = tr.AbsoluteSize.X
-            if w > 0 then
-                val = math.clamp(min + ((x - tr.AbsolutePosition.X) / w) * (max - min), min, max)
-                paint()
-                setter(val)
-            end
-        end
-
-        tr.InputBegan:Connect(function(i)
-            if isPtr(i) then
-                sliding = true
-                fromX(i.Position.X)
-            end
-        end)
-        UIS.InputChanged:Connect(function(i)
-            if sliding and isMove(i) then
-                fromX(i.Position.X)
-            end
-        end)
-        UIS.InputEnded:Connect(function(i)
-            if isPtr(i) then
-                sliding = false
-            end
-        end)
-    end
-
-    inner("Matiz", 0, 1, h, function(x) h = x; apply() end)
-    inner("Saturacion", 0, 1, s, function(x) s = x; apply() end)
-    inner("Brillo", 0.1, 1, v, function(x) v = x; apply() end)
-
-    local function close()
-        pop.Visible = false
-    end
-
-    r.MouseButton1Click:Connect(function()
-        local ap = prev.AbsolutePosition
-        local vp = workspace.CurrentCamera.ViewportSize
-        pop.Position = UDim2.fromOffset(
-            math.clamp(ap.X - 150, 8, math.max(8, vp.X - 198)),
-            math.clamp(ap.Y - 40, 8, math.max(8, vp.Y - 138))
-        )
-        pop.Visible = true
-        closePopupFn = close
-    end)
-
-    UIS.InputBegan:Connect(function(i)
-        if not isPtr(i) or not pop.Visible then
-            return
-        end
-        if inRect(i.Position, pop.AbsolutePosition, pop.AbsoluteSize) then
-            return
-        end
-        if inRect(i.Position, r.AbsolutePosition, r.AbsoluteSize) then
-            return
-        end
-        close()
-    end)
-end
-
-local function keybind(parent, text, def, cb)
-    local key = def
-    local r = row(parent, 28)
-    r.BackgroundColor3 = Theme.item
-    Corner(r, 5)
-    Stroke(r)
-
-    New("TextLabel", {
-        Size = UDim2.new(1, -80, 1, 0), Position = UDim2.fromOffset(9, 0),
-        BackgroundTransparency = 1, Font = Enum.Font.Gotham, TextSize = 10,
-        TextColor3 = Theme.text, TextXAlignment = Enum.TextXAlignment.Left, Text = text,
-    }, r)
-
-    local b = New("TextButton", {
-        Size = UDim2.fromOffset(70, 20), Position = UDim2.new(1, -76, 0.5, -10),
-        BackgroundColor3 = Theme.stroke, Font = Enum.Font.Gotham, TextSize = 9,
-        TextColor3 = Theme.text, Text = key and key.Name or "None", AutoButtonColor = false,
-    }, r)
-    Corner(b, 4)
-
-    local listening = false
-
-    b.MouseButton1Click:Connect(function()
-        listening = true
-        b.Text = "..."
-    end)
-
-    UIS.InputBegan:Connect(function(i, gp)
-        if listening and i.UserInputType == Enum.UserInputType.Keyboard then
-            listening = false
-            if i.KeyCode == Enum.KeyCode.Escape then
-                key = nil
-            else
-                key = i.KeyCode
-            end
-            b.Text = key and key.Name or "None"
-        elseif not gp and key and i.KeyCode == key and cb then
-            pcall(cb)
-        end
-    end)
-end
-
-local function multiline(parent, h)
-    local r = row(parent, h)
-    local l = New("TextLabel", {
-        Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1,
-        Font = Enum.Font.Gotham, TextSize = 9, TextColor3 = Theme.dim,
-        TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top,
-        TextWrapped = true, Text = "",
-    }, r)
-    return l
-end
-
---=========================== HUD =============================
-local hud = New("Frame", {
-    Size = UDim2.fromOffset(128, 24), Position = UDim2.fromOffset(10, 10),
-    BackgroundColor3 = Theme.panel, BorderSizePixel = 0,
-}, gui)
-Corner(hud, 5)
-Stroke(hud, Theme.accent)
-local hudTxt = New("TextLabel", {
-    Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1,
-    Font = Enum.Font.GothamBold, TextSize = 9, TextColor3 = Theme.accent, Text = "",
-}, hud)
-
---=========================== BOTON FLOTANTE ==================
-local fab = New("TextButton", {
-    Size = UDim2.fromOffset(48, 48), Position = UDim2.new(1, -60, 0.5, -24),
-    BackgroundColor3 = Theme.panel, Text = "V", Font = Enum.Font.GothamBold,
-    TextSize = 18, TextColor3 = Theme.accent, AutoButtonColor = false, Visible = false,
-}, gui)
-Corner(fab, 24)
-Stroke(fab, Theme.accent)
-
-local function setVisible(v)
-    panel.Visible = v
-    fab.Visible = not v
-end
-
-closeBtn.MouseButton1Click:Connect(function()
-    setVisible(false)
-end)
-
-do
-    local fdrag, moved, fstart, fpos
-    fab.InputBegan:Connect(function(i)
-        if isPtr(i) then
-            fdrag = true
-            moved = 0
-            fstart = i.Position
-            fpos = fab.Position
-        end
-    end)
-    UIS.InputChanged:Connect(function(i)
-        if fdrag and isMove(i) then
-            local d = i.Position - fstart
-            if d.Magnitude > moved then
-                moved = d.Magnitude
-            end
-            fab.Position = UDim2.new(fpos.X.Scale, fpos.X.Offset + d.X, fpos.Y.Scale, fpos.Y.Offset + d.Y)
-        end
-    end)
-    UIS.InputEnded:Connect(function(i)
-        if not isPtr(i) then
-            return
-        end
-        if fdrag and moved < 10 then
-            setVisible(true)
-        end
-        fdrag = false
-    end)
-end
-
-do
-    local dragging, dstart, ppos
-    top.InputBegan:Connect(function(i)
-        if isPtr(i) then
-            dragging = true
-            dstart = i.Position
-            ppos = panel.Position
-        end
-    end)
-    UIS.InputChanged:Connect(function(i)
-        if dragging and isMove(i) then
-            local d = i.Position - dstart
-            panel.Position = UDim2.new(ppos.X.Scale, ppos.X.Offset + d.X, ppos.Y.Scale, ppos.Y.Offset + d.Y)
-        end
-    end)
-    UIS.InputEnded:Connect(function(i)
-        if isPtr(i) then
-            dragging = false
-        end
-    end)
-end
-
---=========================== PAGINAS =========================
-local pageHB   = makePage("HIT", 1)
-local pageESP  = makePage("ESP", 2)
-local pageAIM  = makePage("AIM", 3)
-local pagePLR  = makePage("JUG", 4)
-local pageMOVE = makePage("MOV", 5)
-local pageVIS  = makePage("VIS", 6)
-local pageSRV  = makePage("SRV", 7)
-local pageINFO = makePage("INF", 8)
-
-local function refreshPage(p)
-    local h = 10
-    for _, ch in ipairs(p.col:GetChildren()) do
-        if ch:IsA("GuiObject") then
-            h = h + ch.Size.Y.Offset + 5
-        end
-    end
-    p.col.Size = UDim2.new(1, 0, 0, h)
-    p.content.Size = UDim2.new(1, 0, 0, h + 10)
-    if p.page.Visible then
-        p.Clamp()
-    end
-end
-
---=========================== HITBOX ==========================
-local hbParts = {}
-local scaled = {}
 
 local function destroyHitbox(plr)
     local p = hbParts[plr]
-    if p then
-        pcall(function() p:Destroy() end)
-    end
+    if p then pcall(function() p:Destroy() end) end
     hbParts[plr] = nil
 end
 
@@ -848,30 +993,22 @@ local function restore(plr)
     local rec = scaled[plr]
     if rec and rec.part and rec.part.Parent then
         pcall(function()
-            if rec.part.Size ~= rec.size then
-                rec.part.Size = rec.size
-            end
+            if rec.part.Size ~= rec.size then rec.part.Size = rec.size end
         end)
     end
     scaled[plr] = nil
 end
 
-local function clearHitboxes()
-    for plr in pairs(hbParts) do
-        destroyHitbox(plr)
-    end
-    for plr in pairs(scaled) do
-        restore(plr)
-    end
+local function clearAllHitboxes()
+    for plr in pairs(hbParts) do destroyHitbox(plr) end
+    for plr in pairs(scaled) do restore(plr) end
 end
 
 local function makeBox(plr)
     destroyHitbox(plr)
     local c = plr.Character
     local anchor = c and bodyOf(c)
-    if not anchor then
-        return
-    end
+    if not anchor then return end
 
     local part = Instance.new("Part")
     part.Name = "HB_" .. plr.Name
@@ -883,40 +1020,36 @@ local function makeBox(plr)
     part.CastShadow = false
     part.Material = Enum.Material.ForceField
     part.Color = HB.color
-    part.Shape = Enum.PartType[HB.shape] or Enum.PartType.Block
+    part.Shape = Enum.PartType[HB.shape]
     part.Size = Vector3.new(HB.size, HB.size, HB.size)
     part.Transparency = HB.transparency
 
     local weld = Instance.new("Weld")
     weld.Part0 = anchor
     weld.Part1 = part
-    weld.C0 = CFrame.new(0, HB.offsetY, 0)
+    weld.C0 = CFrame.new(0, 0, 0)
     weld.Parent = part
 
     part.Parent = c
     hbParts[plr] = part
 end
 
-local function applyHB(plr)
+local function applyToPlayer(plr)
     local c = plr.Character
-    local h = c and c:FindFirstChildOfClass("Humanoid")
-    if not c or not h then
-        destroyHitbox(plr)
-        restore(plr)
-        return
-    end
-    if HB.skipSit and h.Sit then
-        destroyHitbox(plr)
-        restore(plr)
-        return
-    end
-    if HB.onlyAlive and h.Health <= 0 then
+    if not c then
         destroyHitbox(plr)
         restore(plr)
         return
     end
 
-    local want = c:FindFirstChild("HumanoidRootPart") or bodyOf(c)
+    local h = c:FindFirstChildOfClass("Humanoid")
+    if h and h.Sit then
+        destroyHitbox(plr)
+        restore(plr)
+        return
+    end
+
+    local want = scalePartOf(c)
     if not want then
         destroyHitbox(plr)
         restore(plr)
@@ -929,7 +1062,7 @@ local function applyHB(plr)
         rec = nil
     end
     if not rec then
-        rec = { part = want, size = want.Size }
+        rec = {part = want, size = want.Size}
         scaled[plr] = rec
     end
 
@@ -942,17 +1075,14 @@ local function applyHB(plr)
 
     if HB.show then
         local box = hbParts[plr]
-        if not box or box.Parent ~= c then
+        if not box or not box.Parent or box.Parent ~= c then
             makeBox(plr)
         else
-            box.Size = Vector3.new(s, s, s)
+            local wantSize = Vector3.new(s, s, s)
+            if box.Size ~= wantSize then box.Size = wantSize end
             box.Color = HB.color
-            box.Shape = Enum.PartType[HB.shape] or Enum.PartType.Block
+            box.Shape = Enum.PartType[HB.shape]
             box.Transparency = HB.transparency
-            local w = box:FindFirstChildOfClass("Weld")
-            if w then
-                w.C0 = CFrame.new(0, HB.offsetY, 0)
-            end
         end
     else
         destroyHitbox(plr)
@@ -961,877 +1091,318 @@ end
 
 local function refreshHitboxes()
     if not HB.enabled then
-        clearHitboxes()
+        clearAllHitboxes()
         return
     end
     for _, plr in ipairs(Players:GetPlayers()) do
-        if plr ~= LP and teamAllowed(plr) then
-            applyHB(plr)
+        if plr.Character and teamAllowed(plr) then
+            applyToPlayer(plr)
         else
-            destroyHitbox(plr)
             restore(plr)
+            destroyHitbox(plr)
         end
     end
 end
 
-RunService.Heartbeat:Connect(function()
-    if HB.enabled then
-        pcall(refreshHitboxes)
+task.spawn(function()
+    while true do
+        task.wait(0.35)
+        if HB.enabled then refreshHitboxes() end
     end
 end)
 
---=========================== ESP =============================
-local espObjs = {}
+local function watchPlayer(plr)
+    plr.CharacterAdded:Connect(function()
+        restore(plr)
+        destroyHitbox(plr)
+        task.wait(0.7)
+        if HB.enabled then refreshHitboxes() end
+    end)
+end
 
+for _, plr in ipairs(Players:GetPlayers()) do watchPlayer(plr) end
+Players.PlayerAdded:Connect(watchPlayer)
+Players.PlayerRemoving:Connect(function(plr)
+    restore(plr)
+    destroyHitbox(plr)
+    local o = espObjs[plr]
+    if o then
+        pcall(function() o.bg:Destroy() end)
+        pcall(function() o.highlight:Destroy() end)
+        espObjs[plr] = nil
+    end
+end)
+
+-- ============================ ESP ============================
 local function removeESP(plr)
     local o = espObjs[plr]
-    if not o then
-        return
-    end
+    if not o then return end
     pcall(function() o.bg:Destroy() end)
-    pcall(function() o.hl:Destroy() end)
-    pcall(function() o.tracer:Destroy() end)
+    pcall(function() o.highlight:Destroy() end)
     espObjs[plr] = nil
 end
 
 local function clearESP()
-    for plr in pairs(espObjs) do
-        removeESP(plr)
-    end
+    for plr in pairs(espObjs) do removeESP(plr) end
 end
 
-local function newESP(plr)
-    if plr == LP or espObjs[plr] then
-        return
+local function colFor(o, key)
+    if ESP.teamColor then
+        local tc = o.plr.Team and o.plr.Team.TeamColor.Color
+        if tc then return tc end
     end
-    local c = plr.Character
-    local head = c and c:FindFirstChild("Head")
-    if not head then
-        return
-    end
-
-    local o = { plr = plr }
-
-    o.hl = Instance.new("Highlight")
-    o.hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
-    o.hl.Adornee = c
-    o.hl.Parent = c
-
-    local bg = New("BillboardGui", {
-        AlwaysOnTop = true, LightInfluence = 0, MaxDistance = ESP.maxDist,
-        Size = UDim2.fromOffset(ESP.boxW, ESP.boxH), StudsOffset = Vector3.new(0, 2.6, 0),
-        Adornee = head,
-    }, head)
-    o.bg = bg
-
-    local box = New("Frame", {
-        Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 1,
-    }, bg)
-    o.box = box
-    o.stroke = New("UIStroke", { Thickness = 1 }, box)
-
-    o.corners = {}
-    for i = 1, 8 do
-        o.corners[i] = New("Frame", { BackgroundColor3 = Color3.new(1, 1, 1), Visible = false, ZIndex = 2 }, box)
-    end
-
-    o.arrow = New("TextLabel", {
-        Size = UDim2.fromOffset(30, 16), Position = UDim2.new(0.5, -15, 0, -17),
-        BackgroundTransparency = 1, Font = Enum.Font.GothamBold, TextSize = 16,
-        Text = "v", ZIndex = 3, Visible = false,
-    }, bg)
-
-    o.dot = New("Frame", {
-        Size = UDim2.fromOffset(7, 7), Position = UDim2.new(0.5, -3, 0, -10),
-        BackgroundColor3 = Color3.new(1, 1, 1), ZIndex = 3, Visible = false,
-    }, bg)
-    Corner(o.dot, 4)
-
-    o.team = New("TextLabel", {
-        Size = UDim2.new(1, 0, 0, 10), BackgroundTransparency = 1,
-        Font = Enum.Font.Gotham, TextSize = 10, TextStrokeTransparency = 0.5,
-        Text = "", ZIndex = 3, Visible = false,
-    }, bg)
-
-    o.name = New("TextLabel", {
-        Size = UDim2.new(1, 0, 0, 16), Position = UDim2.fromOffset(0, 11),
-        BackgroundTransparency = 1, Font = Enum.Font.GothamBold, TextSize = 14,
-        TextStrokeTransparency = 0.4, Text = plr.Name, ZIndex = 3,
-    }, bg)
-
-    o.dist = New("TextLabel", {
-        Size = UDim2.new(1, 0, 0, 13), Position = UDim2.fromOffset(0, 28),
-        BackgroundTransparency = 1, Font = Enum.Font.Gotham, TextSize = 11,
-        TextStrokeTransparency = 0.4, Text = "", ZIndex = 3,
-    }, bg)
-
-    o.hpText = New("TextLabel", {
-        Size = UDim2.new(1, 0, 0, 11), Position = UDim2.fromOffset(0, 42),
-        BackgroundTransparency = 1, Font = Enum.Font.Gotham, TextSize = 10,
-        TextStrokeTransparency = 0.4, Text = "", ZIndex = 3, Visible = false,
-    }, bg)
-
-    o.hpBg = New("Frame", {
-        Size = UDim2.new(0, 3, 1, 0), Position = UDim2.fromOffset(-8, 0),
-        BackgroundColor3 = Color3.fromRGB(15, 15, 15), ZIndex = 3,
-    }, bg)
-    o.hpFg = New("Frame", { Size = UDim2.fromScale(1, 1), ZIndex = 4 }, o.hpBg)
-
-    o.tracer = New("Frame", {
-        BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0,
-        AnchorPoint = Vector2.new(0, 0.5), ZIndex = 2, Visible = false,
-    }, gui)
-
-    espObjs[plr] = o
+    return ESP[key]
 end
 
 local function styleESP(o, dist)
     local fadeA = 1
     if ESP.fade then
-        fadeA = math.clamp(1 - (dist / math.max(ESP.maxDist, 1)), 0.15, 1)
+        fadeA = math.clamp(1 - (dist / math.max(ESP.maxDist, 1)), 0.12, 1)
     end
 
-    local base = ESP.color
-    if ESP.teamColor and o.plr.Team then
-        base = o.plr.Team.TeamColor.Color
-    end
+    local base = colFor(o, "color")
 
-    o.hl.FillColor = base
-    o.hl.OutlineColor = base
-    o.hl.FillTransparency = math.clamp((1 - ESP.hlFill) + (1 - fadeA), 0, 1)
-    o.hl.OutlineTransparency = ESP.hlOutline and math.clamp(1 - fadeA, 0, 1) or 1
-    o.hl.Enabled = ESP.highlight
+    o.highlight.FillColor = base
+    o.highlight.OutlineColor = base
+    o.highlight.FillTransparency = math.clamp((1 - ESP.hlFill) + (1 - fadeA), 0, 1)
+    o.highlight.OutlineTransparency = ESP.hlOutline and math.clamp(1 - fadeA, 0, 1) or 1
 
-    o.dot.BackgroundColor3 = ESP.dotColor
+    o.dot.BackgroundColor3 = colFor(o, "dotColor")
     o.dot.BackgroundTransparency = 1 - fadeA
     o.dot.Visible = ESP.showDot
-    o.dot.Size = UDim2.fromOffset(ESP.dotSize, ESP.dotSize)
 
-    o.arrow.TextColor3 = ESP.arrowColor
-    o.arrow.TextSize = ESP.arrowSize
-    o.arrow.TextTransparency = 1 - fadeA
-    o.arrow.Visible = ESP.showArrow
-
-    o.team.TextColor3 = ESP.nameColor
+    o.team.TextColor3 = colFor(o, "nameColor")
+    o.team.TextSize = math.max(ESP.textSize - 4, 8)
     o.team.TextTransparency = 1 - fadeA
     o.team.Visible = ESP.showTeam
-    o.team.Text = o.plr.Team and o.plr.Team.Name or ""
 
-    o.name.TextColor3 = ESP.nameColor
+    o.name.TextColor3 = colFor(o, "nameColor")
     o.name.TextSize = ESP.textSize
     o.name.TextTransparency = 1 - fadeA
-    o.name.BackgroundTransparency = ESP.nameBg and math.clamp(0.6 + (1 - fadeA), 0, 1) or 1
+    o.name.TextStrokeTransparency = math.clamp((1 - fadeA) + ESP.textStroke, 0, 1)
     o.name.Visible = ESP.showName
 
-    o.dist.TextColor3 = ESP.distColor
+    o.dist.TextColor3 = colFor(o, "distColor")
+    o.dist.TextSize = math.max(ESP.textSize - 3, 9)
     o.dist.TextTransparency = 1 - fadeA
+    o.dist.TextStrokeTransparency = math.clamp((1 - fadeA) + ESP.textStroke, 0, 1)
     o.dist.Visible = ESP.showDist
 
     o.hpBg.Visible = ESP.showHealth
     o.hpFg.Visible = ESP.showHealth
+    o.hpBg.BackgroundTransparency = math.clamp(0.35 + (1 - fadeA), 0, 1)
+    o.hpFg.BackgroundColor3 = colFor(o, "hpColor")
+    o.hpFg.BackgroundTransparency = 1 - fadeA
     o.hpBg.Size = UDim2.new(0, ESP.healthWidth, 1, 0)
-    o.hpFg.BackgroundColor3 = ESP.hpColor
-    o.hpText.TextColor3 = ESP.hpColor
+
+    o.hpText.TextColor3 = colFor(o, "hpColor")
+    o.hpText.TextSize = math.max(ESP.textSize - 4, 8)
     o.hpText.TextTransparency = 1 - fadeA
+    o.hpText.TextStrokeTransparency = math.clamp((1 - fadeA) + ESP.textStroke, 0, 1)
     o.hpText.Visible = ESP.showHealthText
 
     o.box.Visible = ESP.showBox
     o.box.BackgroundColor3 = base
     o.box.BackgroundTransparency = ESP.boxFill and math.clamp(ESP.boxFillTransparency + (1 - fadeA), 0, 1) or 1
+    o.box.Size = UDim2.new(1, 0, 1, 0)
+
     o.stroke.Color = base
     o.stroke.Thickness = ESP.boxThickness
     o.stroke.Transparency = 1 - fadeA
     o.stroke.Enabled = ESP.showBox and ESP.boxStyle == "Completo"
 
-    for i, f in ipairs(o.corners) do
+    for _, f in ipairs(o.corners) do
         f.BackgroundColor3 = base
         f.BackgroundTransparency = 1 - fadeA
         f.Visible = ESP.showBox and ESP.boxStyle == "Esquinas"
-        if i % 2 == 1 then
-            f.Size = UDim2.new(0, ESP.cornerLen, 0, ESP.boxThickness + 1)
-        else
-            f.Size = UDim2.new(0, ESP.boxThickness + 1, 0, ESP.cornerLen)
-        end
     end
-    o.corners[1].Position = UDim2.fromOffset(0, 0)
-    o.corners[2].Position = UDim2.fromOffset(0, 0)
-    o.corners[3].Position = UDim2.new(1, -ESP.cornerLen, 0, 0)
-    o.corners[4].Position = UDim2.new(1, -(ESP.boxThickness + 1), 0, 0)
-    o.corners[5].Position = UDim2.new(0, 0, 1, -2)
-    o.corners[6].Position = UDim2.new(0, 0, 1, -ESP.cornerLen)
-    o.corners[7].Position = UDim2.new(1, -ESP.cornerLen, 1, -2)
-    o.corners[8].Position = UDim2.new(1, -(ESP.boxThickness + 1), 1, -ESP.cornerLen)
 
-    o.bg.Size = UDim2.fromOffset(ESP.boxW, ESP.boxH)
+    o.bg.Size = UDim2.new(0, ESP.boxW, 0, 62)
 end
 
-local function updateTracer(o)
-    local c = o.plr.Character
-    local root = c and c:FindFirstChild("HumanoidRootPart")
-    local cam = workspace.CurrentCamera
-    if not ESP.showTracer or not root or not cam then
-        o.tracer.Visible = false
-        return
+local function newESP(plr)
+    if plr == LP or espObjs[plr] then return end
+    local c = plr.Character
+    if not c then return end
+    local head = c:FindFirstChild("Head")
+    if not head then return end
+
+    local o = {plr = plr}
+
+    o.highlight = Instance.new("Highlight")
+    o.highlight.Name = "HB_HL"
+    o.highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+    o.highlight.Adornee = c
+    o.highlight.Parent = c
+
+    local bg = Instance.new("BillboardGui")
+    bg.Name = "HB_ESP"
+    bg.AlwaysOnTop = true
+    bg.LightInfluence = 0
+    bg.MaxDistance = ESP.maxDist
+    bg.Size = UDim2.new(0, ESP.boxW, 0, 62)
+    bg.StudsOffset = Vector3.new(0, 2.6, 0)
+    bg.Adornee = head
+    bg.Parent = head
+    o.bg = bg
+
+    local box = Instance.new("Frame")
+    box.Size = UDim2.new(1, 0, 1, 0)
+    box.BackgroundColor3 = Color3.new(1, 1, 1)
+    box.BackgroundTransparency = 1
+    box.BorderSizePixel = 0
+    box.ZIndex = 1
+    box.Parent = bg
+    o.box = box
+
+    local st = Instance.new("UIStroke")
+    st.Thickness = 1
+    st.Parent = box
+    o.stroke = st
+
+    o.corners = {}
+    local cornerDefs = {
+        {UDim2.new(0, 0, 0, 0), UDim2.new(0, 12, 0, 2)},
+        {UDim2.new(0, 0, 0, 0), UDim2.new(0, 2, 0, 12)},
+        {UDim2.new(1, -12, 0, 0), UDim2.new(0, 12, 0, 2)},
+        {UDim2.new(1, -2, 0, 0), UDim2.new(0, 2, 0, 12)},
+        {UDim2.new(0, 0, 1, -2), UDim2.new(0, 12, 0, 2)},
+        {UDim2.new(0, 0, 1, -12), UDim2.new(0, 2, 0, 12)},
+        {UDim2.new(1, -12, 1, -2), UDim2.new(0, 12, 0, 2)},
+        {UDim2.new(1, -2, 1, -12), UDim2.new(0, 2, 0, 12)},
+    }
+    for i, d in ipairs(cornerDefs) do
+        local f = Instance.new("Frame")
+        f.Position = d[1]
+        f.Size = d[2]
+        f.BackgroundColor3 = Color3.new(1, 1, 1)
+        f.BorderSizePixel = 0
+        f.ZIndex = 2
+        f.Visible = false
+        f.Parent = box
+        o.corners[i] = f
     end
-    local sp, on = cam:WorldToViewportPoint(root.Position)
-    if not on then
-        o.tracer.Visible = false
-        return
-    end
-    local vp = cam.ViewportSize
-    local dx = sp.X - vp.X / 2
-    local dy = sp.Y - vp.Y
-    local len = math.sqrt(dx * dx + dy * dy)
-    o.tracer.Visible = true
-    o.tracer.Position = UDim2.fromOffset(vp.X / 2, vp.Y)
-    o.tracer.Size = UDim2.fromOffset(len, ESP.tracerThick)
-    o.tracer.Rotation = math.deg(math.atan2(dy, dx))
-    o.tracer.BackgroundColor3 = ESP.tracerColor
+
+    local dot = Instance.new("Frame")
+    dot.Size = UDim2.new(0, 7, 0, 7)
+    dot.Position = UDim2.new(0.5, -3, 0, -10)
+    dot.BackgroundColor3 = Color3.new(1, 1, 1)
+    dot.BorderSizePixel = 0
+    dot.ZIndex = 3
+    dot.Visible = false
+    dot.Parent = bg
+    Instance.new("UICorner", dot).CornerRadius = UDim.new(1, 0)
+    o.dot = dot
+
+    local teamLbl = Instance.new("TextLabel")
+    teamLbl.BackgroundTransparency = 1
+    teamLbl.Size = UDim2.new(1, 0, 0, 11)
+    teamLbl.Position = UDim2.new(0, 0, 0, 0)
+    teamLbl.Font = Enum.Font.GothamMedium
+    teamLbl.TextSize = 10
+    teamLbl.TextStrokeTransparency = 0.5
+    teamLbl.Text = plr.Team and plr.Team.Name or ""
+    teamLbl.ZIndex = 3
+    teamLbl.Visible = false
+    teamLbl.Parent = bg
+    o.team = teamLbl
+
+    local nameLbl = Instance.new("TextLabel")
+    nameLbl.BackgroundTransparency = 1
+    nameLbl.Size = UDim2.new(1, 0, 0, 17)
+    nameLbl.Position = UDim2.new(0, 0, 0, 12)
+    nameLbl.Font = Enum.Font.GothamBold
+    nameLbl.TextSize = 14
+    nameLbl.TextStrokeTransparency = 0.4
+    nameLbl.Text = plr.Name
+    nameLbl.ZIndex = 3
+    nameLbl.Parent = bg
+    o.name = nameLbl
+
+    local distLbl = Instance.new("TextLabel")
+    distLbl.BackgroundTransparency = 1
+    distLbl.Size = UDim2.new(1, 0, 0, 14)
+    distLbl.Position = UDim2.new(0, 0, 0, 30)
+    distLbl.Font = Enum.Font.GothamMedium
+    distLbl.TextSize = 11
+    distLbl.TextStrokeTransparency = 0.4
+    distLbl.Text = ""
+    distLbl.ZIndex = 3
+    distLbl.Parent = bg
+    o.dist = distLbl
+
+    local hpText = Instance.new("TextLabel")
+    hpText.BackgroundTransparency = 1
+    hpText.Size = UDim2.new(1, 0, 0, 12)
+    hpText.Position = UDim2.new(0, 0, 0, 45)
+    hpText.Font = Enum.Font.GothamMedium
+    hpText.TextSize = 10
+    hpText.TextStrokeTransparency = 0.4
+    hpText.Text = ""
+    hpText.ZIndex = 3
+    hpText.Visible = false
+    hpText.Parent = bg
+    o.hpText = hpText
+
+    local hpBg = Instance.new("Frame")
+    hpBg.Size = UDim2.new(0, 3, 1, 0)
+    hpBg.Position = UDim2.new(0, -8, 0, 0)
+    hpBg.BackgroundColor3 = Color3.fromRGB(15, 15, 15)
+    hpBg.BorderSizePixel = 0
+    hpBg.ZIndex = 3
+    hpBg.Parent = bg
+    o.hpBg = hpBg
+
+    local hpFg = Instance.new("Frame")
+    hpFg.Size = UDim2.new(1, 0, 1, 0)
+    hpFg.BackgroundColor3 = Color3.fromRGB(60, 255, 90)
+    hpFg.BorderSizePixel = 0
+    hpFg.ZIndex = 4
+    hpFg.Parent = hpBg
+    o.hpFg = hpFg
+
+    espObjs[plr] = o
+    styleESP(o, 0)
 end
 
-RunService.RenderStepped:Connect(function()
-    if not ESP.enabled then
-        return
-    end
-    local cam = workspace.CurrentCamera
-    if not cam then
-        return
-    end
-    local camPos = cam.CFrame.Position
-
-    for _, plr in ipairs(Players:GetPlayers()) do
-        if plr == LP then
-            removeESP(plr)
-        else
-            local c = plr.Character
-            local head = c and c:FindFirstChild("Head")
-            local root = c and c:FindFirstChild("HumanoidRootPart")
-            local hum = c and c:FindFirstChildOfClass("Humanoid")
-            local dist = root and (root.Position - camPos).Magnitude or 9999
-
-            local valid = c and head and root and hum and hum.Health > 0
-                and dist <= ESP.maxDist
-                and (not ESP.onlyEnemies or not sameTeam(plr))
-
-            if valid then
-                local o = espObjs[plr]
-                if not o or o.bg.Adornee ~= head then
-                    removeESP(plr)
-                    newESP(plr)
-                    o = espObjs[plr]
-                end
-                if o then
-                    o.bg.MaxDistance = ESP.maxDist
-                    o.dist.Text = math.floor(dist) .. (ESP.distUnit == "m" and "m" or "")
-                    local ratio = math.clamp(hum.Health / math.max(hum.MaxHealth, 1), 0, 1)
-                    o.hpFg.Size = UDim2.fromScale(1, ratio)
-                    o.hpFg.Position = UDim2.fromScale(0, 1 - ratio)
-                    o.hpText.Text = ESP.showHpPct and (math.floor(ratio * 100) .. "%") or (math.ceil(hum.Health) .. " hp")
-                    styleESP(o, dist)
-                    updateTracer(o)
-                end
-            else
-                removeESP(plr)
-            end
-        end
-    end
-end)
-
---=========================== AIM =============================
-RunService.RenderStepped:Connect(function()
-    if not AIM.enabled then
-        return
-    end
-    if AIM.requireKey and AIM.key and not UIS:IsKeyDown(AIM.key) then
-        return
-    end
-    local cam = workspace.CurrentCamera
-    if not cam then
-        return
-    end
-    local vp = cam.ViewportSize
-    local center = Vector2.new(vp.X / 2, vp.Y / 2)
-    local best = nil
-    local bestD = AIM.fov
-
-    for _, plr in ipairs(Players:GetPlayers()) do
-        if plr ~= LP then
-            local c = plr.Character
-            local part = c and (c:FindFirstChild(AIM.part) or c:FindFirstChild("Head"))
-            local hum = c and c:FindFirstChildOfClass("Humanoid")
-            if part and hum and hum.Health > 0 and (not AIM.onlyEnemies or not sameTeam(plr)) then
-                local sp, on = cam:WorldToViewportPoint(part.Position)
-                if on then
-                    local d = (Vector2.new(sp.X, sp.Y) - center).Magnitude
-                    if d < bestD then
-                        bestD = d
-                        best = part
-                    end
-                end
-            end
-        end
-    end
-
-    if best then
-        local goal = CFrame.new(cam.CFrame.Position, best.Position)
-        cam.CFrame = cam.CFrame:Lerp(goal, math.clamp(AIM.smooth, 0.02, 1))
-    end
-end)
-
---=========================== MOVIMIENTO ======================
-local flyBV, flyBG = nil, nil
-
-local function stopFly()
-    if flyBV then
-        flyBV:Destroy()
-    end
-    if flyBG then
-        flyBG:Destroy()
-    end
-    flyBV, flyBG = nil, nil
-end
-
-local function startFly()
-    local c = LP.Character
-    local hrp = c and c:FindFirstChild("HumanoidRootPart")
-    if not hrp then
-        return
-    end
-    stopFly()
-    flyBV = Instance.new("BodyVelocity")
-    flyBV.MaxForce = Vector3.new(1e5, 1e5, 1e5)
-    flyBV.Velocity = Vector3.new(0, 0, 0)
-    flyBV.Parent = hrp
-    flyBG = Instance.new("BodyGyro")
-    flyBG.MaxTorque = Vector3.new(1e5, 1e5, 1e5)
-    flyBG.P = 3000
-    flyBG.Parent = hrp
-end
-
-RunService.Heartbeat:Connect(function()
-    local c = LP.Character
-    local hum = c and c:FindFirstChildOfClass("Humanoid")
-    local hrp = c and c:FindFirstChild("HumanoidRootPart")
-    if not hum or not hrp then
-        return
-    end
-
-    hum.WalkSpeed = MOVE.speedOn and MOVE.speed or 16
-
-    if MOVE.jumpOn then
-        hum.UseJumpPower = true
-        hum.JumpPower = MOVE.jump
-    end
-
-    if MOVE.freeze then
-        hrp.Anchored = true
-    elseif not MOVE.fly then
-        hrp.Anchored = false
-    end
-
-    if MOVE.noclip then
-        for _, p in ipairs(c:GetDescendants()) do
-            if p:IsA("BasePart") then
-                p.CanCollide = false
-            end
-        end
-    end
-
-    if MOVE.fly and flyBV and flyBG then
-        local cam = workspace.CurrentCamera
-        if cam then
-            local dir = Vector3.new(0, 0, 0)
-            if UIS:IsKeyDown(Enum.KeyCode.W) then
-                dir = dir + cam.CFrame.LookVector
-            end
-            if UIS:IsKeyDown(Enum.KeyCode.S) then
-                dir = dir - cam.CFrame.LookVector
-            end
-            if UIS:IsKeyDown(Enum.KeyCode.D) then
-                dir = dir + cam.CFrame.RightVector
-            end
-            if UIS:IsKeyDown(Enum.KeyCode.A) then
-                dir = dir - cam.CFrame.RightVector
-            end
-            if UIS:IsKeyDown(Enum.KeyCode.Space) then
-                dir = dir + Vector3.new(0, 1, 0)
-            end
-            if UIS:IsKeyDown(Enum.KeyCode.LeftControl) then
-                dir = dir - Vector3.new(0, 1, 0)
-            end
-            if dir.Magnitude > 0 then
-                flyBV.Velocity = dir.Unit * MOVE.flySpeed
-            else
-                flyBV.Velocity = Vector3.new(0, 0, 0)
-            end
-            flyBG.CFrame = cam.CFrame
-            hrp.Anchored = false
-        end
-    end
-end)
-
-UIS.JumpRequest:Connect(function()
-    if MOVE.infJump then
-        local hum = LP.Character and LP.Character:FindFirstChildOfClass("Humanoid")
-        if hum then
-            hum.Jump = true
-        end
-    end
-end)
-
---=========================== MUNDO ===========================
-local savedLight = nil
-
-local function applyVis()
-    local cam = workspace.CurrentCamera
-    if cam then
-        cam.FieldOfView = VIS.fov
-    end
-    pcall(function()
-        LP.CameraMaxZoomDistance = VIS.camDist
-    end)
-
-    if VIS.fullbright then
-        if not savedLight then
-            savedLight = { Lighting.Brightness, Lighting.OutdoorAmbient, Lighting.ClockTime }
-        end
-        Lighting.Brightness = 3
-        Lighting.OutdoorAmbient = Color3.new(1, 1, 1)
-        Lighting.ClockTime = 14
-    elseif savedLight then
-        Lighting.Brightness = savedLight[1]
-        Lighting.OutdoorAmbient = savedLight[2]
-        Lighting.ClockTime = savedLight[3]
-        savedLight = nil
-    end
-
-    if VIS.noFog then
-        Lighting.FogStart = 0
-        Lighting.FogEnd = 100000
-    else
-        Lighting.FogStart = 0
-        Lighting.FogEnd = 1000
-    end
-end
-
---=========================== UI HITBOX =======================
-pcall(function()
-    heading(pageHB.col, "HITBOX")
-    toggle(pageHB.col, "Activar hitbox", false, function(v)
-        HB.enabled = v
-        if not v then
-            clearHitboxes()
-        end
-    end)
-    slider(pageHB.col, "Tamano", 1, 20, 4, 0, function(v) HB.size = v end)
-    slider(pageHB.col, "Transparencia", 0, 1, 0.6, 2, function(v) HB.transparency = v end)
-    slider(pageHB.col, "Altura", -3, 3, 0, 1, function(v) HB.offsetY = v end)
-    dropdown(pageHB.col, "Forma", function()
-        return { "Block", "Ball", "Cylinder" }
-    end, function(v) HB.shape = v end)
-    colorRow(pageHB.col, "Color", function() return HB.color end, function(c) HB.color = c end)
-    toggle(pageHB.col, "Ver caja", false, function(v) HB.show = v end)
-    toggle(pageHB.col, "Solo vivos", true, function(v) HB.onlyAlive = v end)
-    toggle(pageHB.col, "Ignorar sentados", true, function(v) HB.skipSit = v end)
-    keybind(pageHB.col, "Tecla hitbox", Enum.KeyCode.V, function()
-        HB.enabled = not HB.enabled
-        if not HB.enabled then
-            clearHitboxes()
-        end
-    end)
-    button(pageHB.col, "Restaurar todo", function()
-        HB.enabled = false
-        clearHitboxes()
-    end)
-    button(pageHB.col, "Ir al punto criminal", function()
-        local root = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
-        if root then
-            root.CFrame = CFrame.new(CRIM_POS + Vector3.new(0, 3, 0))
-        end
-    end)
-
-    heading(pageHB.col, "EQUIPOS")
-    label(pageHB.col, "Sin marcar = todos")
-
-    local teamHolder = New("Frame", { Size = UDim2.new(1, 0, 0, 0), BackgroundTransparency = 1 }, pageHB.col)
-    New("UIListLayout", { Padding = UDim.new(0, 5), SortOrder = Enum.SortOrder.LayoutOrder }, teamHolder)
-    pageHB.teams = teamHolder
-
-    local function rebuild()
-        for _, ch in ipairs(teamHolder:GetChildren()) do
-            if ch:IsA("Frame") then
-                ch:Destroy()
-            end
-        end
-        local list = teamNames()
-        if #list == 0 then
-            label(teamHolder, "sin equipos")
-        else
-            for _, name in ipairs(list) do
-                toggle(teamHolder, name, HB.teams[name] ~= false, function(v)
-                    HB.teams[name] = v
-                end)
-            end
-        end
-        teamHolder.Size = UDim2.new(1, 0, 0, math.max(#list, 1) * 35)
-        refreshPage(pageHB)
-    end
-
-    pageHB.rebuildTeams = rebuild
-    rebuild()
-
-    Teams.ChildAdded:Connect(function()
-        pcall(rebuild)
-    end)
-    task.spawn(function()
-        task.wait(3)
-        pcall(rebuild)
-    end)
-end)
-
---=========================== UI ESP ==========================
-pcall(function()
-    heading(pageESP.col, "ESP")
-    toggle(pageESP.col, "Activar ESP", false, function(v)
-        ESP.enabled = v
-        if v then
-            for _, p in ipairs(Players:GetPlayers()) do
-                newESP(p)
-            end
-        else
-            clearESP()
-        end
-    end)
-    colorRow(pageESP.col, "Color", function() return ESP.color end, function(c) ESP.color = c end)
-    toggle(pageESP.col, "Color por equipo", false, function(v) ESP.teamColor = v end)
-    toggle(pageESP.col, "Solo enemigos", true, function(v) ESP.onlyEnemies = v end)
-    toggle(pageESP.col, "Brillo", true, function(v) ESP.highlight = v end)
-    slider(pageESP.col, "Relleno brillo", 0, 1, 0.35, 2, function(v) ESP.hlFill = v end)
-    toggle(pageESP.col, "Contorno brillo", true, function(v) ESP.hlOutline = v end)
-    toggle(pageESP.col, "Nombre", true, function(v) ESP.showName = v end)
-    colorRow(pageESP.col, "Color nombre", function() return ESP.nameColor end, function(c) ESP.nameColor = c end)
-    toggle(pageESP.col, "Fondo nombre", false, function(v) ESP.nameBg = v end)
-    toggle(pageESP.col, "Equipo", false, function(v) ESP.showTeam = v end)
-    toggle(pageESP.col, "Distancia", true, function(v) ESP.showDist = v end)
-    colorRow(pageESP.col, "Color distancia", function() return ESP.distColor end, function(c) ESP.distColor = c end)
-    dropdown(pageESP.col, "Unidad", function()
-        return { "m", "studs" }
-    end, function(v) ESP.distUnit = v end)
-    toggle(pageESP.col, "Barra de vida", true, function(v) ESP.showHealth = v end)
-    colorRow(pageESP.col, "Color barra", function() return ESP.hpColor end, function(c) ESP.hpColor = c end)
-    slider(pageESP.col, "Ancho barra", 1, 8, 3, 0, function(v) ESP.healthWidth = v end)
-    toggle(pageESP.col, "Texto de vida", false, function(v) ESP.showHealthText = v end)
-    toggle(pageESP.col, "En porcentaje", false, function(v) ESP.showHpPct = v end)
-    toggle(pageESP.col, "Punto", false, function(v) ESP.showDot = v end)
-    colorRow(pageESP.col, "Color punto", function() return ESP.dotColor end, function(c) ESP.dotColor = c end)
-    slider(pageESP.col, "Tamano punto", 4, 16, 7, 0, function(v) ESP.dotSize = v end)
-    toggle(pageESP.col, "Flecha", false, function(v) ESP.showArrow = v end)
-    slider(pageESP.col, "Tamano flecha", 10, 30, 16, 0, function(v) ESP.arrowSize = v end)
-    toggle(pageESP.col, "Tracer", false, function(v) ESP.showTracer = v end)
-    colorRow(pageESP.col, "Color tracer", function() return ESP.tracerColor end, function(c) ESP.tracerColor = c end)
-    slider(pageESP.col, "Grosor tracer", 1, 4, 1, 0, function(v) ESP.tracerThick = v end)
-    toggle(pageESP.col, "Caja", false, function(v) ESP.showBox = v end)
-    dropdown(pageESP.col, "Estilo caja", function()
-        return { "Completo", "Esquinas" }
-    end, function(v) ESP.boxStyle = v end)
-    slider(pageESP.col, "Grosor caja", 1, 4, 1, 0, function(v) ESP.boxThickness = v end)
-    toggle(pageESP.col, "Relleno caja", false, function(v) ESP.boxFill = v end)
-    slider(pageESP.col, "Ancho caja", 40, 160, 80, 0, function(v) ESP.boxW = v end)
-    slider(pageESP.col, "Alto caja", 40, 140, 62, 0, function(v) ESP.boxH = v end)
-    slider(pageESP.col, "Largo esquina", 4, 30, 12, 0, function(v) ESP.cornerLen = v end)
-    slider(pageESP.col, "Tamano texto", 10, 22, 14, 0, function(v) ESP.textSize = v end)
-    slider(pageESP.col, "Distancia max", 50, 2000, 500, 0, function(v) ESP.maxDist = v end)
-    toggle(pageESP.col, "Desvanecer", false, function(v) ESP.fade = v end)
-    slider(pageESP.col, "Limite objetivos", 0, 30, 0, 0, function(v) ESP.limit = v end)
-    toggle(pageESP.col, "Watermark", true, function(v)
-        ESP.watermark = v
-        hud.Visible = v
-    end)
-end)
-
---=========================== UI AIM ==========================
-pcall(function()
-    heading(pageAIM.col, "AIMLOCK")
-    toggle(pageAIM.col, "Activar aim", false, function(v) AIM.enabled = v end)
-    slider(pageAIM.col, "FOV", 40, 400, 220, 0, function(v) AIM.fov = v end)
-    slider(pageAIM.col, "Suavizado", 0.02, 1, 0.25, 2, function(v) AIM.smooth = v end)
-    dropdown(pageAIM.col, "Parte", function()
-        return { "Head", "Torso", "HumanoidRootPart" }
-    end, function(v) AIM.part = v end)
-    toggle(pageAIM.col, "Exigir tecla", true, function(v) AIM.requireKey = v end)
-    keybind(pageAIM.col, "Tecla aim", Enum.KeyCode.E, function()
-        AIM.enabled = not AIM.enabled
-    end)
-    toggle(pageAIM.col, "Solo enemigos", true, function(v) AIM.onlyEnemies = v end)
-
-    heading(pageAIM.col, "INFO")
-    label(pageAIM.col, "Manten la tecla para apuntar")
-    label(pageAIM.col, "FOV en pixeles de pantalla")
-    label(pageAIM.col, "Suavizado bajo = mas lento")
-end)
-
---=========================== UI JUGADORES ====================
-local pickName = nil
-
-pcall(function()
-    heading(pagePLR.col, "JUGADORES")
-    dropdown(pagePLR.col, "Elegir jugador", function()
-        local t = {}
-        for _, p in ipairs(Players:GetPlayers()) do
-            if p ~= LP then
-                table.insert(t, p.Name)
-            end
-        end
-        return t
-    end, function(name)
-        pickName = name
-    end)
-
-    button(pagePLR.col, "Teletransportar", function()
-        local target = pickName and Players:FindFirstChild(pickName)
-        local my = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
-        local tr = target and target.Character and target.Character:FindFirstChild("HumanoidRootPart")
-        if my and tr then
-            my.CFrame = tr.CFrame * CFrame.new(0, 0, 4)
-        end
-    end)
-
-    button(pagePLR.col, "Seguir con la camara", function()
-        local target = pickName and Players:FindFirstChild(pickName)
-        local hum = target and target.Character and target.Character:FindFirstChildOfClass("Humanoid")
-        if hum and workspace.CurrentCamera then
-            workspace.CurrentCamera.CameraSubject = hum
-        end
-    end)
-
-    button(pagePLR.col, "Dejar de seguir", function()
-        local hum = LP.Character and LP.Character:FindFirstChildOfClass("Humanoid")
-        if hum and workspace.CurrentCamera then
-            workspace.CurrentCamera.CameraSubject = hum
-        end
-    end)
-
-    button(pagePLR.col, "Copiar nombre", function()
-        if pickName then
-            pcall(function()
-                setclipboard(pickName)
-            end)
-        end
-    end)
-
-    heading(pagePLR.col, "EN EL SERVIDOR")
-    local countLbl = label(pagePLR.col, "jugadores: 0")
-    local listLbl = multiline(pagePLR.col, 150)
-
-    task.spawn(function()
-        while gui.Parent do
-            countLbl.Text = "jugadores: " .. #Players:GetPlayers()
-            local names = {}
-            for _, p in ipairs(Players:GetPlayers()) do
-                table.insert(names, p.Name .. (p.Team and (" [" .. p.Team.Name .. "]") or ""))
-            end
-            listLbl.Text = table.concat(names, "\n")
-            task.wait(2)
-        end
-    end)
-end)
-
---=========================== UI MOVIMIENTO ===================
-pcall(function()
-    heading(pageMOVE.col, "VELOCIDAD")
-    toggle(pageMOVE.col, "Activar velocidad", false, function(v) MOVE.speedOn = v end)
-    slider(pageMOVE.col, "Velocidad", 16, 200, 40, 0, function(v) MOVE.speed = v end)
-
-    heading(pageMOVE.col, "SALTO")
-    toggle(pageMOVE.col, "Activar salto", false, function(v) MOVE.jumpOn = v end)
-    slider(pageMOVE.col, "Fuerza salto", 50, 300, 80, 0, function(v) MOVE.jump = v end)
-    toggle(pageMOVE.col, "Salto infinito", false, function(v) MOVE.infJump = v end)
-
-    heading(pageMOVE.col, "VUELO")
-    toggle(pageMOVE.col, "Volar", false, function(v)
-        MOVE.fly = v
-        if v then
-            startFly()
-        else
-            stopFly()
-        end
-    end)
-    slider(pageMOVE.col, "Velocidad vuelo", 20, 200, 60, 0, function(v) MOVE.flySpeed = v end)
-    label(pageMOVE.col, "WASD mueve, espacio sube")
-
-    heading(pageMOVE.col, "OTROS")
-    toggle(pageMOVE.col, "Noclip", false, function(v)
-        MOVE.noclip = v
-        if not v then
-            local c = LP.Character
-            if c then
-                for _, p in ipairs(c:GetDescendants()) do
-                    if p:IsA("BasePart") then
-                        p.CanCollide = true
-                    end
-                end
-            end
-        end
-    end)
-    toggle(pageMOVE.col, "Congelar", false, function(v) MOVE.freeze = v end)
-    button(pageMOVE.col, "Restablecer personaje", function()
-        local hum = LP.Character and LP.Character:FindFirstChildOfClass("Humanoid")
-        if hum then
-            hum.Health = 0
-        end
-    end)
-    button(pageMOVE.col, "Apagar todo", function()
-        MOVE.speedOn = false
-        MOVE.jumpOn = false
-        MOVE.infJump = false
-        MOVE.fly = false
-        MOVE.noclip = false
-        MOVE.freeze = false
-        stopFly()
-    end)
-end)
-
---=========================== UI MUNDO ========================
-pcall(function()
-    heading(pageVIS.col, "LUZ")
-    toggle(pageVIS.col, "Fullbright", false, function(v)
-        VIS.fullbright = v
-        applyVis()
-    end)
-    toggle(pageVIS.col, "Sin niebla", false, function(v)
-        VIS.noFog = v
-        applyVis()
-    end)
-    slider(pageVIS.col, "Hora del dia", 0, 24, 14, 0, function(v)
-        VIS.clock = v
-        if not VIS.fullbright then
-            Lighting.ClockTime = v
-        end
-    end)
-
-    heading(pageVIS.col, "CAMARA")
-    slider(pageVIS.col, "FOV", 40, 120, 70, 0, function(v)
-        VIS.fov = v
-        applyVis()
-    end)
-    slider(pageVIS.col, "Distancia camara", 10, 400, 128, 0, function(v)
-        VIS.camDist = v
-        applyVis()
-    end)
-    button(pageVIS.col, "Restaurar visual", function()
-        VIS.fullbright = false
-        VIS.noFog = false
-        VIS.fov = 70
-        VIS.camDist = 128
-        applyVis()
-    end)
-end)
-
---=========================== UI SERVIDOR =====================
-pcall(function()
-    heading(pageSRV.col, "SERVIDOR")
-    button(pageSRV.col, "Rejoin", function()
-        pcall(function()
-            TS:Teleport(game.PlaceId, LP)
-        end)
-    end)
-    button(pageSRV.col, "Server hop", function()
-        pcall(function()
-            local url = string.format("https://games.roblox.com/v1/games/%d/servers/Public?sortOrder=Asc&limit=100", game.PlaceId)
-            local data = Http:JSONDecode(game:HttpGet(url))
-            for _, s in ipairs(data.data or {}) do
-                if s.playing < s.maxPlayers and s.id ~= game.JobId then
-                    TS:TeleportToPlaceInstance(game.PlaceId, s.id, LP)
-                    return
-                end
-            end
-        end)
-    end)
-    button(pageSRV.col, "Copiar JobId", function()
-        pcall(function()
-            setclipboard(game.JobId)
-        end)
-    end)
-
-    heading(pageSRV.col, "DATOS")
-    label(pageSRV.col, "place: " .. tostring(game.PlaceId))
-    local jobLbl = label(pageSRV.col, "job: " .. string.sub(game.JobId, 1, 20) .. "...")
-    local pingLbl = label(pageSRV.col, "ping: --")
-
-    task.spawn(function()
-        while gui.Parent do
-            local ping = 0
-            pcall(function()
-                ping = math.floor(Stats.Network.ServerStatsItem["Data Ping"]:GetValue())
-            end)
-            pingLbl.Text = "ping: " .. ping
-            jobLbl.Text = "job: " .. string.sub(game.JobId, 1, 20) .. "..."
-            task.wait(1)
-        end
-    end)
-end)
-
---=========================== UI INFO =========================
-pcall(function()
-    heading(pageINFO.col, "CREADOR")
-    label(pageINFO.col, "script made by: xionyx_12", Theme.accent)
-    label(pageINFO.col, "(en tiktok / on tiktok)")
-    label(pageINFO.col, "Prison Life - v32")
-
-    heading(pageINFO.col, "TECLAS")
-    label(pageINFO.col, "V: hitbox")
-    label(pageINFO.col, "E: aim")
-    label(pageINFO.col, "Insert: abrir/cerrar")
-
-    heading(pageINFO.col, "USO")
-    label(pageINFO.col, "Arrastra el dedo sobre el contenido")
-    label(pageINFO.col, "para bajar en cada pagina")
-    label(pageINFO.col, "Arrastra el titulo para mover")
-
-    heading(pageINFO.col, "NOTAS")
-    label(pageINFO.col, "Los presos tranquilos no reciben dano")
-    label(pageINFO.col, "aunque la caja los marque")
-    label(pageINFO.col, "La hitbox se pausa si estan sentados")
-    label(pageINFO.col, "La caja es solo referencia")
-end)
-
---=========================== ARRANQUE ========================
 task.spawn(function()
-    while gui.Parent do
-        hud.Visible = ESP.watermark
-        hudTxt.Text = "HB " .. (HB.enabled and "ON" or "OFF") .. "  ESP " .. (ESP.enabled and "ON" or "OFF")
-        task.wait(0.3)
-    end
-end)
+    while true do
+        task.wait(0.2)
+        if ESP.enabled then
+            for plr, o in pairs(espObjs) do
+                local c = plr.Character
+                local head = c and c:FindFirstChild("Head")
+                local root = c and c:FindFirstChild("HumanoidRootPart")
+                local h = c and c:FindFirstChildOfClass("Humanoid")
 
-UIS.InputBegan:Connect(function(i, gp)
-    if gp then
-        return
-    end
-    if i.KeyCode == Enum.KeyCode.Insert then
-        setVisible(not panel.Visible)
-    end
-end)
+                if c and head and root and h and h.Health > 0 and teamAllowed(plr) then
+                    if o.bg.Parent ~= head then o.bg.Parent = head end
+                    if o.highlight.Parent ~= c then o.highlight.Parent = c end
+                    o.bg.Adornee = head
+                    o.highlight.Adornee = c
+                    o.bg.MaxDistance = ESP.maxDist
 
-for _, p in ipairs(pages) do
-    pcall(refreshPage, p)
-end
+                    local dist = (root.Position - workspace.CurrentCamera.CFrame.Position).Magnitude
+                    local visible = dist <= ESP.maxDist
+                    o.bg.Enabled = visible
+                    o.highlight.Enabled = visible and ESP.highlight
 
-pageHB.btn.BackgroundColor3 = Theme.accent
-pageHB.btn.TextColor3 = Theme.panel
-pageHB.page.Visible = true
-pageHB.content.Position = UDim2.fromOffset(0, 0)
-
-pcall(applyVis)
-setVisible(true)
-
-LP.CharacterAdded:Connect(function()
-    task.wait(0.6)
-    if MOVE.fly then
-        startFly()
-    end
-    if HB.enabled then
-        pcall(refreshHitboxes)
+                    if visible then
+                        local unit = ESP.distUnit == "m" and "m" or " studs"
+                        o.dist.Text = math.floor(dist) .. unit
+                        o.team.Text = plr.Team and plr.Team.Name or ""
+                        local ratio = math.clamp(h.Health / h.MaxHealth, 0, 1)
+                        o.hpFg.Size = UDim2.new(1, 0, ratio, 0)
+                        o.hpFg.Position = UDim2.new(0, 0, 1 - ratio, 0)
+                        o.hpText.Text = math.ceil(h.Health) .. " hp"
+                        styleESP(o, dist)
+                    end
+                else
+                    o.bg.Enabled = false
+                    o.highlight.Enabled = false
+                end
+            end
+        end
     end
 end)
 
@@ -1844,10 +1415,765 @@ Players.PlayerAdded:Connect(function(plr)
         end
     end)
 end)
-Players.PlayerRemoving:Connect(function(plr)
-    removeESP(plr)
-    destroyHitbox(plr)
-    restore(plr)
+Players.PlayerRemoving:Connect(removeESP)
+
+for _, plr in ipairs(Players:GetPlayers()) do
+    if plr ~= LP then
+        plr.CharacterAdded:Connect(function()
+            task.wait(0.6)
+            if ESP.enabled then
+                removeESP(plr)
+                newESP(plr)
+            end
+        end)
+    end
+end
+
+--============================================================
+-- AIM
+--============================================================
+local function hasGun()
+    local c = LP.Character
+    if not c then return false end
+    for _, ch in ipairs(c:GetChildren()) do
+        if ch:IsA("Tool") then return true end
+    end
+    return false
+end
+
+local function aimTeamOk(plr)
+    if not AIM.teamCheck then return true end
+    local myTeam = LP.Team
+    if myTeam and plr.Team == myTeam then return false end
+    return true
+end
+
+local function isVisibleFromCam(part)
+    if not AIM.wallCheck then return true end
+    local cam = workspace.CurrentCamera
+    local rp = RaycastParams.new()
+    rp.FilterType = Enum.RaycastFilterType.Exclude
+    local ign = { LP.Character }
+    if part.Parent then ign[#ign + 1] = part.Parent end
+    rp.FilterDescendantsInstances = ign
+    local res = workspace:Raycast(cam.CFrame.Position, part.Position - cam.CFrame.Position, rp)
+    return res == nil
+end
+
+local function pickTarget()
+    local cam = workspace.CurrentCamera
+    local origin = cam.CFrame.Position
+    local look = cam.CFrame.LookVector
+    local half = math.rad(AIM.fov * 0.5)
+    local best, bestAng = nil, math.huge
+
+    if AIM.onlyGun and not hasGun() then return nil end
+
+    for _, plr in ipairs(Players:GetPlayers()) do
+        if plr ~= LP and aimTeamOk(plr) then
+            local c = plr.Character
+            local h = c and c:FindFirstChildOfClass("Humanoid")
+            local part = c and (c:FindFirstChild(AIM.part)
+                or c:FindFirstChild("HumanoidRootPart")
+                or c:FindFirstChild("Torso")
+                or c:FindFirstChild("UpperTorso"))
+            if h and h.Health > 0 and part then
+                local delta = part.Position - origin
+                local dist = delta.Magnitude
+                if dist > 0.5 and dist <= AIM.maxDist then
+                    local ang = math.acos(math.clamp(look:Dot(delta.Unit), -1, 1))
+                    if ang <= half and ang < bestAng and isVisibleFromCam(part) then
+                        best, bestAng = part, ang
+                    end
+                end
+            end
+        end
+    end
+    return best
+end
+
+local fovGui = New("ScreenGui", { Name = "HB_FOV", ResetOnSpawn = false, IgnoreGuiInset = true, Parent = GetParentGui() })
+local fovRing = New("Frame", {
+    AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
+    Size = UDim2.fromOffset(0, 0), BackgroundTransparency = 1, BorderSizePixel = 0,
+    Visible = false, Parent = fovGui,
+}, { New("UICorner", { CornerRadius = UDim.new(1, 0) }), Stroke(Theme.Accent, 0.35) })
+
+RunService.RenderStepped:Connect(function(dt)
+    if AIM.enabled and AIM.circle then
+        local cam = workspace.CurrentCamera
+        local vp = cam and cam.ViewportSize or Vector2.new(1280, 720)
+        local r = math.tan(math.rad(AIM.fov * 0.5)) * (vp.Y * 0.5)
+        fovRing.Visible = true
+        fovRing.Size = UDim2.fromOffset(r * 2, r * 2)
+    else
+        fovRing.Visible = false
+    end
+
+    if not AIM.enabled then return end
+    local target = pickTarget()
+    if not target then return end
+    local cam = workspace.CurrentCamera
+    local goal = CFrame.new(cam.CFrame.Position, target.Position)
+    local f = math.clamp(dt * AIM.smooth, 0.02, 1)
+    cam.CFrame = cam.CFrame:Lerp(goal, f)
 end)
 
-print("[HB] listo")
+--============================================================
+-- MOVIMIENTO
+--============================================================
+local flyBV, flyBG, flyUp, flyDown
+
+local function stopFly()
+    if flyBV then pcall(function() flyBV:Destroy() end); flyBV = nil end
+    if flyBG then pcall(function() flyBG:Destroy() end); flyBG = nil end
+    local h = getHum()
+    if h then h.PlatformStand = false end
+end
+
+local function startFly()
+    local root = getRoot()
+    if not root then return end
+    stopFly()
+    local h = getHum()
+    if h then h.PlatformStand = true end
+
+    flyBV = Instance.new("BodyVelocity")
+    flyBV.MaxForce = Vector3.new(1e5, 1e5, 1e5)
+    flyBV.Velocity = Vector3.zero
+    flyBV.Parent = root
+
+    flyBG = Instance.new("BodyGyro")
+    flyBG.MaxTorque = Vector3.new(1e5, 1e5, 1e5)
+    flyBG.P = 3000
+    flyBG.D = 200
+    flyBG.CFrame = root.CFrame
+    flyBG.Parent = root
+end
+
+RunService.Heartbeat:Connect(function()
+    if not flyBV or not flyBV.Parent then return end
+    local cam = workspace.CurrentCamera
+    local dir = Vector3.zero
+    if MOVE.flyMove then dir = dir + cam.CFrame.LookVector end
+    if flyUp then dir = dir + Vector3.new(0, 1, 0) end
+    if flyDown then dir = dir - Vector3.new(0, 1, 0) end
+    if dir.Magnitude > 0 then
+        flyBV.Velocity = dir.Unit * MOVE.flySpeed
+    else
+        flyBV.Velocity = Vector3.zero
+    end
+    flyBG.CFrame = cam.CFrame
+end)
+
+task.spawn(function()
+    while true do
+        task.wait(0.25)
+        local h = getHum()
+        if h then
+            h.UseJumpPower = true
+            h.WalkSpeed = MOVE.speed and MOVE.speedVal or 16
+            h.JumpPower = MOVE.jump and MOVE.jumpVal or 50
+        end
+        workspace.Gravity = MOVE.gravity and MOVE.gravityVal or 196.2
+    end
+end)
+
+RunService.Stepped:Connect(function()
+    if not MOVE.noclip then return end
+    local c = LP.Character
+    if not c then return end
+    for _, p in ipairs(c:GetDescendants()) do
+        if p:IsA("BasePart") then p.CanCollide = false end
+    end
+end)
+
+UserInputService.JumpRequest:Connect(function()
+    if not MOVE.infJump then return end
+    local h = getHum()
+    if h then h:ChangeState(Enum.HumanoidStateType.Jumping) end
+end)
+
+LP.CharacterAdded:Connect(function()
+    task.wait(1.2)
+    if MOVE.fly then startFly() end
+end)
+
+--============================================================
+-- VISUAL
+--============================================================
+local origLight = {
+    Brightness = Lighting.Brightness,
+    ClockTime = Lighting.ClockTime,
+    Ambient = Lighting.Ambient,
+    OutdoorAmbient = Lighting.OutdoorAmbient,
+    FogEnd = Lighting.FogEnd,
+    GlobalShadows = Lighting.GlobalShadows,
+}
+
+local function applyVisual()
+    if VIS.fullbright then
+        Lighting.Brightness = 3
+        Lighting.ClockTime = 12
+        Lighting.Ambient = Color3.fromRGB(200, 200, 200)
+        Lighting.OutdoorAmbient = Color3.fromRGB(200, 200, 200)
+        Lighting.GlobalShadows = false
+        Lighting.FogEnd = 100000
+    else
+        Lighting.Brightness = VIS.brightness or origLight.Brightness
+        Lighting.ClockTime = VIS.clock or origLight.ClockTime
+        Lighting.GlobalShadows = origLight.GlobalShadows
+        Lighting.Ambient = origLight.Ambient
+        Lighting.OutdoorAmbient = origLight.OutdoorAmbient
+        Lighting.FogEnd = VIS.fog and 100000 or origLight.FogEnd
+    end
+    local cam = workspace.CurrentCamera
+    if cam and VIS.fov then cam.FieldOfView = VIS.fov end
+end
+
+--============================================================
+-- JUGADORES
+--============================================================
+local followTarget = nil
+
+local function playerItems()
+    local t = {}
+    for _, p in ipairs(Players:GetPlayers()) do
+        if p ~= LP then
+            t[#t + 1] = p.Name .. "  [" .. (p.Team and p.Team.Name or "?") .. "]"
+        end
+    end
+    return t
+end
+
+local function nameFromItem(it)
+    if not it then return nil end
+    return it:match("^(.-)%s%s%[")
+end
+
+local function selectedPlayer(drop)
+    local n = nameFromItem(drop:Get())
+    return n and Players:FindFirstChild(n) or nil
+end
+
+local function stopFollow()
+    followTarget = nil
+    local h = getHum()
+    if h then workspace.CurrentCamera.CameraSubject = h end
+end
+
+task.spawn(function()
+    while true do
+        task.wait(0.12)
+        if followTarget then
+            local c = followTarget.Character
+            local root = c and c:FindFirstChild("HumanoidRootPart")
+            local myRoot = getRoot()
+            if root and myRoot then
+                myRoot.CFrame = root.CFrame * CFrame.new(0, 2, 6)
+            end
+        end
+    end
+end)
+
+local function nearestCriminal()
+    local myRoot = getRoot()
+    if not myRoot then return nil end
+    local best, bd = nil, math.huge
+    for _, p in ipairs(Players:GetPlayers()) do
+        if p ~= LP then
+            local tn = p.Team and p.Team.Name
+            if tn and tn:lower():find("crim") then
+                local r = p.Character and p.Character:FindFirstChild("HumanoidRootPart")
+                if r then
+                    local d = (r.Position - myRoot.Position).Magnitude
+                    if d < bd then best, bd = r, d end
+                end
+            end
+        end
+    end
+    return best
+end
+
+--============================================================
+-- SERVIDOR
+--============================================================
+local function serverHop()
+    local ok, err = pcall(function()
+        local url = "https://games.roblox.com/v1/games/" .. game.PlaceId
+            .. "/servers/Public?sortOrder=Asc&limit=100"
+        local res = HttpService:JSONDecode(game:HttpGet(url))
+        local list = {}
+        for _, s in ipairs(res.data or {}) do
+            if s.id ~= game.JobId and (s.playing or 0) < (s.maxPlayers or 30) then
+                list[#list + 1] = s.id
+            end
+        end
+        if #list == 0 then error("sin servidores disponibles") end
+        TeleportService:TeleportToPlaceInstance(game.PlaceId, list[math.random(1, #list)], LP)
+    end)
+    if not ok then warn("[hop] " .. tostring(err)) end
+    return ok, err
+end
+
+--============================================================
+-- WINDOW
+--============================================================
+local Window = Library:CreateWindow({
+    Title = "PRISON LIFE",
+    User  = LP.Name,
+    Till  = "xionyx_12",
+})
+
+Window:AddCategory("COMBATE")
+local TabHB  = Window:AddTab("HITBOX", Icons.crosshairs)
+local TabAim = Window:AddTab("AIM", Icons.dagger)
+
+Window:AddCategory("VISUAL")
+local TabESP = Window:AddTab("ESP", Icons.user)
+local TabVis = Window:AddTab("VISUAL", Icons.ghost)
+
+Window:AddCategory("JUGADORES")
+local TabPlr = Window:AddTab("JUGADORES", Icons.avatar)
+
+Window:AddCategory("MOVIMIENTO")
+local TabMove = Window:AddTab("MOVIMIENTO", Icons.feather)
+
+Window:AddCategory("MUNDO")
+local TabWorld = Window:AddTab("MUNDO", Icons.hammer)
+
+Window:AddCategory("SERVIDOR")
+local TabSrv = Window:AddTab("SERVIDOR", Icons.save)
+
+Window:AddCategory("EXTRA")
+local TabInfo = Window:AddTab("INFO", Icons.code)
+
+--========================= HITBOX =========================
+local SubHB = TabHB:AddSubtab("General")
+
+local gHB = SubHB:AddGroup("Hitbox", Icons.dagger, "Left", 230)
+gHB:AddCheckbox({ Name = "Activar hitbox", Default = false, Callback = function(v)
+    HB.enabled = v
+    if v then refreshHitboxes() else clearAllHitboxes() end
+end })
+gHB:AddSlider({ Name = "Tamaño", Min = 2, Max = 14, Default = 4, Callback = function(v)
+    HB.size = v
+    if HB.enabled then refreshHitboxes() end
+end })
+gHB:AddDropdown({ Name = "Forma", Items = { "Block", "Ball", "Cylinder" }, Callback = function(v)
+    HB.shape = v
+    if HB.enabled then refreshHitboxes() end
+end })
+gHB:AddSlider({ Name = "Transparencia", Min = 0, Max = 1, Default = 0.6, Decimals = 2, Callback = function(v)
+    HB.transparency = v
+    if HB.enabled then refreshHitboxes() end
+end })
+gHB:AddColorPicker({ Name = "Color de caja", Default = HB.color, Callback = function(c)
+    HB.color = c
+    if HB.enabled then refreshHitboxes() end
+end })
+gHB:AddCheckbox({ Name = "Visualizar caja", Default = false, Callback = function(v)
+    HB.show = v
+    if HB.enabled then refreshHitboxes() end
+end })
+
+local gUtil = SubHB:AddGroup("Utilidades", Icons.hammer, "Left", 110)
+gUtil:AddButton({ Name = "Restaurar hitboxes", Callback = function()
+    clearAllHitboxes()
+    if HB.enabled then refreshHitboxes() end
+end })
+gUtil:AddLabel("el TP criminal está en la pestaña MUNDO")
+
+local gTeam = SubHB:AddGroup("Equipos", Icons.user, "Right", 300)
+
+local function rebuildTeams()
+    for _, ch in ipairs(gTeam.List:GetChildren()) do
+        if ch:IsA("Frame") then ch:Destroy() end
+    end
+    initTeams()
+    local list = teamNames()
+    if #list == 0 then
+        gTeam:AddLabel("cargando equipos...", Color3.fromRGB(255, 130, 130))
+        return
+    end
+    for _, name in ipairs(list) do
+        gTeam:AddCheckbox({
+            Name = name,
+            Default = HB.teams[name] ~= false,
+            Callback = function(v)
+                HB.teams[name] = v
+                if HB.enabled then refreshHitboxes() end
+            end,
+        })
+    end
+end
+
+gTeam:AddButton({ Name = "Recargar equipos", Callback = function()
+    initTeams()
+    rebuildTeams()
+    if HB.enabled then refreshHitboxes() end
+end })
+
+task.spawn(function()
+    for _ = 1, 30 do
+        task.wait(1)
+        if #teamNames() > 0 then
+            initTeams()
+            rebuildTeams()
+            return
+        end
+    end
+end)
+
+Teams.ChildAdded:Connect(function()
+    initTeams()
+    rebuildTeams()
+end)
+
+--========================= AIM =========================
+local SubAim = TabAim:AddSubtab("General")
+
+local gAim = SubAim:AddGroup("Aimlock", Icons.crosshairs, "Left", 235)
+gAim:AddCheckbox({ Name = "Activar aim", Default = false, Callback = function(v) AIM.enabled = v end })
+gAim:AddDropdown({ Name = "Parte", Items = { "Head", "Torso", "HumanoidRootPart" }, Callback = function(v) AIM.part = v end })
+gAim:AddSlider({ Name = "FOV", Min = 10, Max = 400, Default = 120, Callback = function(v) AIM.fov = v end })
+gAim:AddSlider({ Name = "Distancia máx.", Min = 20, Max = 1000, Default = 400, Suffix = "m", Callback = function(v) AIM.maxDist = v end })
+gAim:AddSlider({ Name = "Suavizado", Min = 1, Max = 20, Default = 8, Callback = function(v) AIM.smooth = v end })
+gAim:AddCheckbox({ Name = "Dibujar FOV", Default = true, Callback = function(v) AIM.circle = v end })
+gAim:AddCheckbox({ Name = "Ignorar mi equipo", Default = true, Callback = function(v) AIM.teamCheck = v end })
+gAim:AddCheckbox({ Name = "Solo con arma", Default = false, Callback = function(v) AIM.onlyGun = v end })
+gAim:AddCheckbox({ Name = "Solo visibles", Default = false, Callback = function(v) AIM.wallCheck = v end })
+
+local gAimInfo = SubAim:AddGroup("Info", Icons.ad, "Right", 200)
+gAimInfo:AddParagraph("El aim mueve la cámara al objetivo más cercano al centro dentro del FOV.")
+gAimInfo:AddParagraph("Suavizado bajo = más rápido y seco. Suavizado alto = más lento y natural.")
+gAimInfo:AddParagraph("Solo visibles hace un raycast, apunta más lento pero no engancha detrás de paredes.")
+
+--========================= ESP =========================
+local SubESP  = TabESP:AddSubtab("General")
+local SubESP2 = TabESP:AddSubtab("Datos")
+local SubESP3 = TabESP:AddSubtab("Caja")
+
+local gESP = SubESP:AddGroup("General", Icons.ghost, "Left", 200)
+gESP:AddCheckbox({ Name = "Activar ESP", Default = false, Callback = function(v)
+    ESP.enabled = v
+    if v then
+        for _, p in ipairs(Players:GetPlayers()) do newESP(p) end
+    else
+        clearESP()
+    end
+end })
+gESP:AddColorPicker({ Name = "Color", Default = ESP.color, Callback = function(c) ESP.color = c end })
+gESP:AddCheckbox({ Name = "Color por equipo", Default = false, Callback = function(v) ESP.teamColor = v end })
+gESP:AddCheckbox({ Name = "Brillo", Default = true, Callback = function(v) ESP.highlight = v end })
+gESP:AddSlider({ Name = "Relleno brillo", Min = 0, Max = 1, Default = 0.35, Decimals = 2, Callback = function(v) ESP.hlFill = v end })
+gESP:AddCheckbox({ Name = "Contorno brillo", Default = true, Callback = function(v) ESP.hlOutline = v end })
+
+local gPreset = SubESP:AddGroup("Presets", Icons.crown, "Right", 165)
+local refs = {}
+local function applyPreset(kind)
+    local function s(ref, v) if ref then ref:Set(v) end end
+    if kind == "limpio" then
+        s(gESP.highlight, true); s(gESP.hlFill, 0.28); s(gESP.hlOutline, true)
+        s(refs.showName, true); s(refs.showDist, false); s(refs.showHealth, false)
+        s(refs.showHealthText, false); s(refs.showBox, false); s(refs.showDot, true)
+        s(refs.showTeam, false); s(refs.fade, true)
+    elseif kind == "medio" then
+        s(gESP.highlight, true); s(gESP.hlFill, 0.35); s(gESP.hlOutline, true)
+        s(refs.showName, true); s(refs.showDist, true); s(refs.showHealth, true)
+        s(refs.showHealthText, false); s(refs.showBox, false); s(refs.showDot, false)
+        s(refs.showTeam, false); s(refs.fade, true)
+    elseif kind == "completo" then
+        s(gESP.highlight, true); s(gESP.hlFill, 0.42); s(gESP.hlOutline, true)
+        s(refs.showName, true); s(refs.showDist, true); s(refs.showHealth, true)
+        s(refs.showHealthText, true); s(refs.showBox, true); s(refs.boxStyle, "Completo")
+        s(refs.showDot, false); s(refs.showTeam, true); s(refs.fade, false)
+    end
+end
+
+gPreset:AddButton({ Name = "Limpio", Callback = function() applyPreset("limpio") end })
+gPreset:AddButton({ Name = "Medio", Callback = function() applyPreset("medio") end })
+gPreset:AddButton({ Name = "Completo", Callback = function() applyPreset("completo") end })
+
+local gName = SubESP2:AddGroup("Nombre y equipo", Icons.user, "Left", 155)
+refs.showName = gName:AddCheckbox({ Name = "Mostrar nombre", Default = true, Callback = function(v) ESP.showName = v end })
+refs.nameColor = gName:AddColorPicker({ Name = "Color nombre", Default = ESP.nameColor, Callback = function(c) ESP.nameColor = c end })
+refs.showTeam = gName:AddCheckbox({ Name = "Mostrar equipo", Default = false, Callback = function(v) ESP.showTeam = v end })
+
+local gDist = SubESP2:AddGroup("Distancia", Icons.feather, "Left", 120)
+refs.showDist = gDist:AddCheckbox({ Name = "Mostrar distancia", Default = true, Callback = function(v) ESP.showDist = v end })
+refs.distColor = gDist:AddColorPicker({ Name = "Color distancia", Default = ESP.distColor, Callback = function(c) ESP.distColor = c end })
+refs.distUnit = gDist:AddDropdown({ Name = "Unidad", Items = { "m", "studs" }, Callback = function(v) ESP.distUnit = v end })
+
+local gHp = SubESP2:AddGroup("Vida", Icons.ad, "Right", 215)
+refs.showHealth = gHp:AddCheckbox({ Name = "Barra de vida", Default = true, Callback = function(v) ESP.showHealth = v end })
+refs.hpColor = gHp:AddColorPicker({ Name = "Color de barra", Default = ESP.hpColor, Callback = function(c) ESP.hpColor = c end })
+refs.healthWidth = gHp:AddSlider({ Name = "Ancho de barra", Min = 1, Max = 8, Default = 3, Callback = function(v) ESP.healthWidth = v end })
+refs.showHealthText = gHp:AddCheckbox({ Name = "Texto de vida", Default = false, Callback = function(v) ESP.showHealthText = v end })
+
+local gDot = SubESP2:AddGroup("Marca", Icons.dagger, "Right", 110)
+refs.showDot = gDot:AddCheckbox({ Name = "Punto sobre la cabeza", Default = false, Callback = function(v) ESP.showDot = v end })
+refs.dotColor = gDot:AddColorPicker({ Name = "Color del punto", Default = ESP.dotColor, Callback = function(c) ESP.dotColor = c end })
+
+local gBox = SubESP3:AddGroup("Caja", Icons.pallet, "Left", 300)
+refs.showBox = gBox:AddCheckbox({ Name = "Mostrar caja", Default = false, Callback = function(v) ESP.showBox = v end })
+refs.boxStyle = gBox:AddDropdown({ Name = "Estilo", Items = { "Completo", "Esquinas" }, Callback = function(v) ESP.boxStyle = v end })
+gBox:AddSlider({ Name = "Grosor", Min = 1, Max = 4, Default = 1, Callback = function(v) ESP.boxThickness = v end })
+gBox:AddCheckbox({ Name = "Relleno", Default = false, Callback = function(v) ESP.boxFill = v end })
+gBox:AddSlider({ Name = "Transp. relleno", Min = 0, Max = 1, Default = 0.85, Decimals = 2, Callback = function(v) ESP.boxFillTransparency = v end })
+refs.boxW = gBox:AddSlider({ Name = "Ancho", Min = 40, Max = 160, Default = 80, Callback = function(v) ESP.boxW = v end })
+gBox:AddColorPicker({ Name = "Color de caja", Default = ESP.color, Callback = function(c) ESP.color = c end })
+
+local gText = SubESP3:AddGroup("Texto", Icons.code, "Right", 160)
+refs.textSize = gText:AddSlider({ Name = "Tamaño", Min = 10, Max = 22, Default = 14, Callback = function(v) ESP.textSize = v end })
+gText:AddSlider({ Name = "Contorno", Min = 0, Max = 1, Default = 0.4, Decimals = 2, Callback = function(v) ESP.textStroke = v end })
+
+local gRange = SubESP3:AddGroup("Alcance", Icons.feather, "Right", 130)
+gRange:AddSlider({ Name = "Distancia máx.", Min = 50, Max = 2000, Default = 500, Suffix = "m", Callback = function(v) ESP.maxDist = v end })
+refs.fade = gRange:AddCheckbox({ Name = "Desvanecer con distancia", Default = false, Callback = function(v) ESP.fade = v end })
+
+--========================= VISUAL =========================
+local SubVis = TabVis:AddSubtab("General")
+
+local gLight = SubVis:AddGroup("Iluminación", Icons.ghost, "Left", 200)
+gLight:AddCheckbox({ Name = "Fullbright", Default = false, Callback = function(v)
+    VIS.fullbright = v
+    applyVisual()
+end })
+gLight:AddSlider({ Name = "Brillo", Min = 0, Max = 5, Default = 1, Callback = function(v)
+    VIS.brightness = v
+    applyVisual()
+end })
+gLight:AddSlider({ Name = "Hora", Min = 0, Max = 24, Default = 14, Callback = function(v)
+    VIS.clock = v
+    applyVisual()
+end })
+gLight:AddCheckbox({ Name = "Sin niebla", Default = false, Callback = function(v)
+    VIS.fog = v
+    applyVisual()
+end })
+
+local gCam = SubVis:AddGroup("Cámara", Icons.crosshairs, "Right", 130)
+gCam:AddSlider({ Name = "FOV de cámara", Min = 50, Max = 120, Default = 70, Callback = function(v)
+    VIS.fov = v
+    applyVisual()
+end })
+gCam:AddButton({ Name = "Restablecer", Callback = function()
+    VIS.fullbright = false
+    VIS.brightness = nil
+    VIS.clock = nil
+    VIS.fog = false
+    VIS.fov = nil
+    local cam = workspace.CurrentCamera
+    if cam then cam.FieldOfView = 70 end
+    applyVisual()
+end })
+
+local gVisInfo = SubVis:AddGroup("Info", Icons.ad, "Right", 210)
+gVisInfo:AddParagraph("Fullbright levanta el brillo, fija el mediodía y corta las sombras.")
+gVisInfo:AddParagraph("El FOV de cámara cambia el zoom de la vista, no el del aim.")
+
+--========================= JUGADORES =========================
+local SubPlr = TabPlr:AddSubtab("Jugadores")
+
+local gSel = SubPlr:AddGroup("Selección", Icons.user, "Left", 190)
+local playerDrop = gSel:AddDropdown({ Name = "Jugador", Items = playerItems() })
+gSel:AddButton({ Name = "Recargar lista", Callback = function()
+    playerDrop:Refresh(playerItems())
+end })
+gSel:AddButton({ Name = "Teleport a jugador", Callback = function()
+    local p = selectedPlayer(playerDrop)
+    local r = p and p.Character and p.Character:FindFirstChild("HumanoidRootPart")
+    local myRoot = getRoot()
+    if r and myRoot then myRoot.CFrame = r.CFrame * CFrame.new(0, 0, 4) end
+end })
+gSel:AddButton({ Name = "Seguir jugador", Callback = function()
+    local p = selectedPlayer(playerDrop)
+    if p then followTarget = p end
+end })
+gSel:AddButton({ Name = "Espectar jugador", Callback = function()
+    local p = selectedPlayer(playerDrop)
+    local h = p and p.Character and p.Character:FindFirstChildOfClass("Humanoid")
+    if h then
+        followTarget = nil
+        workspace.CurrentCamera.CameraSubject = h
+    end
+end })
+gSel:AddButton({ Name = "Volver a mí", Callback = function() stopFollow() end })
+
+local gPlrUtil = SubPlr:AddGroup("Utilidades", Icons.hammer, "Right", 150)
+gPlrUtil:AddButton({ Name = "TP al criminal más cercano", Callback = function()
+    local r = nearestCriminal()
+    local myRoot = getRoot()
+    if r and myRoot then myRoot.CFrame = r.CFrame * CFrame.new(0, 0, 4) end
+end })
+gPlrUtil:AddLabel("las listas se actualizan solas al entrar o salir gente")
+gPlrUtil:AddParagraph("Seguir te pega al jugador, espectar solo mueve la cámara.")
+
+Players.PlayerAdded:Connect(function()
+    task.wait(0.5)
+    playerDrop:Refresh(playerItems())
+end)
+Players.PlayerRemoving:Connect(function()
+    task.wait(0.2)
+    playerDrop:Refresh(playerItems())
+end)
+
+--========================= MOVIMIENTO =========================
+local SubMove = TabMove:AddSubtab("General")
+
+local gSpeed = SubMove:AddGroup("Velocidad y salto", Icons.feather, "Left", 175)
+gSpeed:AddCheckbox({ Name = "Cambiar velocidad", Default = false, Callback = function(v) MOVE.speed = v end })
+gSpeed:AddSlider({ Name = "Velocidad", Min = 16, Max = 200, Default = 40, Callback = function(v) MOVE.speedVal = v end })
+gSpeed:AddCheckbox({ Name = "Cambiar salto", Default = false, Callback = function(v) MOVE.jump = v end })
+gSpeed:AddSlider({ Name = "Salto", Min = 50, Max = 300, Default = 80, Callback = function(v) MOVE.jumpVal = v end })
+gSpeed:AddCheckbox({ Name = "Salto infinito", Default = false, Callback = function(v) MOVE.infJump = v end })
+
+local gFly = SubMove:AddGroup("Vuelo", Icons.ghost, "Right", 230)
+gFly:AddCheckbox({ Name = "Activar vuelo", Default = false, Callback = function(v)
+    MOVE.fly = v
+    if v then startFly() else stopFly() end
+end })
+gFly:AddSlider({ Name = "Velocidad de vuelo", Min = 10, Max = 250, Default = 60, Callback = function(v) MOVE.flySpeed = v end })
+gFly:AddCheckbox({ Name = "Avanzar con la cámara", Default = true, Callback = function(v) MOVE.flyMove = v end })
+local bUp = gFly:AddButton({ Name = "▲ Subir", Callback = function() end })
+local bDn = gFly:AddButton({ Name = "▼ Bajar", Callback = function() end })
+holdBtn(bUp, function() flyUp = true end, function() flyUp = false end)
+holdBtn(bDn, function() flyDown = true end, function() flyDown = false end)
+
+local gPhys = SubMove:AddGroup("Físicas", Icons.hammer, "Right", 175)
+gPhys:AddCheckbox({ Name = "Noclip", Default = false, Callback = function(v)
+    MOVE.noclip = v
+    if not v then
+        local c = LP.Character
+        if c then
+            for _, p in ipairs(c:GetDescendants()) do
+                if p:IsA("BasePart") then p.CanCollide = true end
+            end
+        end
+    end
+end })
+gPhys:AddCheckbox({ Name = "Cambiar gravedad", Default = false, Callback = function(v) MOVE.gravity = v end })
+gPhys:AddSlider({ Name = "Gravedad", Min = 0, Max = 400, Default = 196, Callback = function(v) MOVE.gravityVal = v end })
+gPhys:AddButton({ Name = "Reset (morir)", Callback = function()
+    local h = getHum()
+    if h then h.Health = 0 end
+end })
+
+--========================= MUNDO =========================
+local SubWorld = TabWorld:AddSubtab("General")
+
+local gWorld = SubWorld:AddGroup("Teleports", Icons.hammer, "Left", 240)
+gWorld:AddButton({ Name = "Volverse criminal (TP)", Callback = function()
+    tpToPos(CRIM_POS)
+end })
+gWorld:AddLabel("te lleva al punto de escape del patio")
+gWorld:AddButton({ Name = "TP al spawn", Callback = function()
+    local sp = workspace:FindFirstChildOfClass("SpawnLocation")
+    if sp then
+        tpToPos(sp.Position + Vector3.new(0, 4, 0))
+    end
+end })
+local coordBox = gWorld:AddTextbox({ Name = "Coordenadas", Placeholder = "x,y,z" })
+gWorld:AddButton({ Name = "TP a coordenadas", Callback = function()
+    local s = coordBox:Get() or ""
+    local a, b, c = s:match("([%-%d%.]+)%s*,%s*([%-%d%.]+)%s*,%s*([%-%d%.]+)")
+    local x, y, z = tonumber(a), tonumber(b), tonumber(c)
+    if x and y and z then
+        tpToPos(Vector3.new(x, y, z))
+    end
+end })
+gWorld:AddButton({ Name = "Caer al suelo", Callback = function()
+    local root = getRoot()
+    if root then root.CFrame = root.CFrame + Vector3.new(0, -6, 0) end
+end })
+
+local gWorldInfo = SubWorld:AddGroup("Info", Icons.ad, "Right", 200)
+gWorldInfo:AddParagraph("El TP criminal sirve para ir a la zona de escape y cambiar de equipo.")
+gWorldInfo:AddParagraph("Las coordenadas van separadas por coma, por ejemplo: 10, 5, 20")
+gWorldInfo:AddParagraph("Si quedás trabado adentro de algo, usá Caer al suelo o el reset de MOVIMIENTO.")
+
+--========================= SERVIDOR =========================
+local SubSrv = TabSrv:AddSubtab("General")
+
+local gSrvInfo = SubSrv:AddGroup("Datos", Icons.ad, "Left", 175)
+local lblPlace = gSrvInfo:AddLabel("PlaceId: " .. tostring(game.PlaceId))
+local lblJob = gSrvInfo:AddLabel("JobId: ...")
+local lblPing = gSrvInfo:AddLabel("Ping: ...")
+local lblPlrs = gSrvInfo:AddLabel("Jugadores: ...")
+
+task.spawn(function()
+    while true do
+        task.wait(2)
+        pcall(function()
+            lblJob.Text = "JobId: " .. string.sub(tostring(game.JobId), 1, 18) .. "..."
+            lblPlrs.Text = "Jugadores: " .. tostring(#Players:GetPlayers())
+            local stats = game:GetService("Stats")
+            local ping = stats.Network.ServerStatsItem["Data Ping"]:GetValue()
+            lblPing.Text = "Ping: " .. tostring(math.floor(ping)) .. " ms"
+        end)
+    end
+end)
+
+local gSrv = SubSrv:AddGroup("Acciones", Icons.save, "Right", 175)
+gSrv:AddButton({ Name = "Rejoin", Callback = function()
+    TeleportService:Teleport(game.PlaceId, LP)
+end })
+local lblHop = gSrv:AddLabel("server hop listo")
+gSrv:AddButton({ Name = "Server hop", Callback = function()
+    lblHop.Text = "buscando servidores..."
+    local ok, err = serverHop()
+    if not ok then
+        lblHop.Text = "error: " .. tostring(err)
+    else
+        lblHop.Text = "saltando de servidor..."
+    end
+end })
+gSrv:AddCheckbox({ Name = "Anti-AFK", Default = false, Callback = function(v)
+    if v then
+        if not Library._antiAfk then
+            Library._antiAfk = LP.Idled:Connect(function()
+                VirtualUser:CaptureController()
+                VirtualUser:ClickButton2(Vector2.zero)
+            end)
+        end
+    else
+        if Library._antiAfk then
+            Library._antiAfk:Disconnect()
+            Library._antiAfk = nil
+        end
+    end
+end })
+
+--========================= INFO =========================
+local SubInfo = TabInfo:AddSubtab("Info")
+
+local gCredit = SubInfo:AddGroup("Creador", Icons.crown, "Left", 120)
+gCredit:AddLabel("script made by: xionyx_12", Theme.Accent)
+gCredit:AddLabel("(en tiktok / on tiktok)")
+gCredit:AddLabel("Prison Life · v24")
+
+local gHelp = SubInfo:AddGroup("Cómo se usa", Icons.feather, "Left", 260)
+gHelp:AddParagraph("HITBOX: activá el expander y elegí los equipos donde querés que aplique.")
+gHelp:AddParagraph("AIM: activalo, bajá el FOV y ajustá el suavizado. Mientras está activo la cámara persigue al objetivo.")
+gHelp:AddParagraph("ESP: activalo, elegí un preset y ajustá lo que quieras en Datos y Caja.")
+gHelp:AddParagraph("JUGADORES: elegí uno de la lista y usá TP, Seguir o Espectar.")
+gHelp:AddParagraph("MOVIMIENTO: velocidad, salto, vuelo con subir y bajar, noclip y gravedad.")
+gHelp:AddParagraph("MUNDO: TP criminal, TP spawn y TP por coordenadas.")
+gHelp:AddParagraph("SERVIDOR: rejoin, server hop y anti-AFK.")
+gHelp:AddParagraph("La X cierra el menú y el botón flotante lo vuelve a abrir.")
+
+local gNote = SubInfo:AddGroup("Notas", Icons.ad, "Right", 260)
+gNote:AddParagraph("A los presos tranquilos no les entra daño aunque la caja los marque: es del juego, no del script.")
+gNote:AddParagraph("Si un jugador está sentado en un auto la hitbox se pausa para no romper el asiento, y vuelve al bajarse.")
+gNote:AddParagraph("La caja visual es solo referencia, el daño lo da el hitbox real.")
+gNote:AddParagraph("El vuelo usa el botón de subir y bajar mantenido, soltás y se frena.")
+gNote:AddParagraph("El aim mueve la cámara, no dispara solo: seguí apretando el gatillo.")
+
+local gCred2 = SubInfo:AddGroup("Créditos", Icons.save, "Right", 90)
+gCred2:AddParagraph("Hecho por xionyx_12 en TikTok. Si lo ves publicado por otra cuenta, es copia.")
+
+initTeams()
+rebuildTeams()
+applyVisual()
+TabHB:Select()
