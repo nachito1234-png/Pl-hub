@@ -69,6 +69,7 @@ local AIM = {
     onlyGun = false,
     circle = true,
     wallCheck = false,
+    autoFire = false,
 }
 
 local MOVE = {
@@ -80,6 +81,8 @@ local MOVE = {
     flySpeed = 60,
     flyMove = true,
     noclip = false,
+    noclipFloat = false,
+    antiFall = false,
     infJump = false,
     gravity = false,
     gravityVal = 196.2,
@@ -92,6 +95,8 @@ local VIS = {
     fog = false,
     fov = nil,
 }
+
+local tog = {}
 
 --============================================================
 -- NEVERLOSE UI
@@ -336,9 +341,9 @@ function Library:CreateWindow(cfg)
         Position = UDim2.fromOffset(50 + 26, 475), Parent = main })
 
     local tabList = New("Frame", {
-        Size = UDim2.fromOffset(150, 382), Position = UDim2.fromOffset(10, 68),
+        Size = UDim2.fromOffset(150, 376), Position = UDim2.fromOffset(10, 70),
         BackgroundTransparency = 1, Parent = main,
-    }, { New("UIListLayout", { Padding = UDim.new(0, 3), SortOrder = Enum.SortOrder.LayoutOrder }) })
+    }, { New("UIListLayout", { Padding = UDim.new(0, 2), SortOrder = Enum.SortOrder.LayoutOrder }) })
     local order = 0
     local function nextOrder() order += 1 return order end
 
@@ -442,9 +447,9 @@ function Library:CreateWindow(cfg)
 
     function Window:AddCategory(name)
         if order > 0 then
-            New("Frame", { Size = UDim2.fromOffset(150, 5), BackgroundTransparency = 1, LayoutOrder = nextOrder(), Parent = tabList })
+            New("Frame", { Size = UDim2.fromOffset(150, 4), BackgroundTransparency = 1, LayoutOrder = nextOrder(), Parent = tabList })
         end
-        local t = Label({ Text = name, TextTransparency = 0.5, Size = UDim2.fromOffset(150, 16),
+        local t = Label({ Text = name, TextTransparency = 0.5, Size = UDim2.fromOffset(150, 14),
             LayoutOrder = nextOrder(), Parent = tabList })
         New("UIPadding", { PaddingLeft = UDim.new(0, 10), Parent = t })
     end
@@ -453,11 +458,11 @@ function Library:CreateWindow(cfg)
         local Tab = { Subtabs = {}, Current = nil }
 
         local btn = New("TextButton", {
-            Size = UDim2.fromOffset(150, 25), BackgroundColor3 = Theme.FrameActive, BackgroundTransparency = 1,
+            Size = UDim2.fromOffset(150, 23), BackgroundColor3 = Theme.FrameActive, BackgroundTransparency = 1,
             AutoButtonColor = false, Text = "", LayoutOrder = nextOrder(), Parent = tabList,
         }, { Corner(5) })
-        Icon(icon or "", 14, Theme.Accent, { Position = UDim2.fromOffset(10, 6), Parent = btn })
-        Label({ Text = name, Size = UDim2.fromOffset(110, 25), Position = UDim2.fromOffset(35, 0), Parent = btn })
+        Icon(icon or "", 13, Theme.Accent, { Position = UDim2.fromOffset(10, 5), Parent = btn })
+        Label({ Text = name, Size = UDim2.fromOffset(110, 23), Position = UDim2.fromOffset(33, 0), Parent = btn })
 
         local subBar = New("Frame", {
             Size = UDim2.fromScale(1, 1), BackgroundColor3 = Theme.Button, Visible = false, Parent = subHolder,
@@ -1432,6 +1437,8 @@ end
 --============================================================
 -- AIM
 --============================================================
+local aimTarget = nil
+
 local function hasGun()
     local c = LP.Character
     if not c then return false end
@@ -1510,13 +1517,26 @@ RunService.RenderStepped:Connect(function(dt)
         fovRing.Visible = false
     end
 
-    if not AIM.enabled then return end
-    local target = pickTarget()
-    if not target then return end
+    if not AIM.enabled then
+        aimTarget = nil
+        return
+    end
+    aimTarget = pickTarget()
+    if not aimTarget then return end
     local cam = workspace.CurrentCamera
-    local goal = CFrame.new(cam.CFrame.Position, target.Position)
+    local goal = CFrame.new(cam.CFrame.Position, aimTarget.Position)
     local f = math.clamp(dt * AIM.smooth, 0.02, 1)
     cam.CFrame = cam.CFrame:Lerp(goal, f)
+end)
+
+task.spawn(function()
+    while true do
+        task.wait(0.13)
+        if AIM.enabled and AIM.autoFire and aimTarget then
+            local tool = LP.Character and LP.Character:FindFirstChildOfClass("Tool")
+            if tool then pcall(function() tool:Activate() end) end
+        end
+    end
 end)
 
 --============================================================
@@ -1566,8 +1586,6 @@ RunService.Heartbeat:Connect(function()
     flyBG.CFrame = cam.CFrame
 end)
 
--- refuerzo de velocidad y salto: se reaplica cada frame y tambien
--- cuando el juego intenta escribir su propio valor
 local watchedHum = nil
 
 local function enforce()
@@ -1619,14 +1637,111 @@ local function restoreJump()
     if h then h.JumpPower = 50 end
 end
 
-RunService.Stepped:Connect(function()
-    if not MOVE.noclip then return end
+-- NOCLIP que respeta el piso
+local noclipConns = {}
+local noclipOffset = nil
+local noclipHoldY = nil
+
+local function clearNoclipConns()
+    for _, con in ipairs(noclipConns) do pcall(function() con:Disconnect() end) end
+    noclipConns = {}
+end
+
+local function noclipParts()
     local c = LP.Character
     if not c then return end
     for _, p in ipairs(c:GetDescendants()) do
-        if p:IsA("BasePart") then p.CanCollide = false end
+        if p:IsA("BasePart") and p.CanCollide then
+            p.CanCollide = false
+        end
+    end
+end
+
+local function bindNoclip()
+    clearNoclipConns()
+    local c = LP.Character
+    if not c then return end
+    for _, p in ipairs(c:GetDescendants()) do
+        if p:IsA("BasePart") then
+            p.CanCollide = false
+            noclipConns[#noclipConns + 1] = p:GetPropertyChangedSignal("CanCollide"):Connect(function()
+                if MOVE.noclip and p.Parent and p.CanCollide then
+                    p.CanCollide = false
+                end
+            end)
+        end
+    end
+end
+
+local function noclipFloor()
+    local root = getRoot()
+    if not root then return end
+    local rp = RaycastParams.new()
+    rp.FilterType = Enum.RaycastFilterType.Exclude
+    rp.FilterDescendantsInstances = { LP.Character }
+    local res = workspace:Raycast(root.Position + Vector3.new(0, 2, 0), Vector3.new(0, -16, 0), rp)
+
+    if res then
+        if not noclipOffset then
+            noclipOffset = math.clamp(root.Position.Y - res.Position.Y, 1, 6)
+        end
+        noclipHoldY = res.Position.Y + noclipOffset
+    elseif not MOVE.noclipFloat then
+        return
+    end
+
+    if not noclipHoldY then return end
+    local diff = noclipHoldY - root.Position.Y
+    if math.abs(diff) > 0.06 then
+        local step = diff * 0.4
+        if step > 4 then step = 4 elseif step < -4 then step = -4 end
+        root.CFrame = root.CFrame + Vector3.new(0, step, 0)
+    end
+    local v = root.AssemblyLinearVelocity
+    if math.abs(v.Y) > 1 then
+        root.AssemblyLinearVelocity = Vector3.new(v.X, 0, v.Z)
+    end
+end
+
+RunService.Stepped:Connect(function()
+    if MOVE.noclip then noclipParts() end
+end)
+
+RunService.Heartbeat:Connect(function()
+    if not MOVE.noclip then return end
+    noclipParts()
+    noclipFloor()
+end)
+
+task.spawn(function()
+    while true do
+        task.wait(0.5)
+        if MOVE.noclip then
+            noclipParts()
+            bindNoclip()
+        end
     end
 end)
+
+local function setNoclip(v)
+    MOVE.noclip = v
+    if v then
+        noclipOffset = nil
+        noclipHoldY = nil
+        bindNoclip()
+        noclipParts()
+    else
+        clearNoclipConns()
+        noclipOffset = nil
+        noclipHoldY = nil
+        local c = LP.Character
+        if c then
+            for _, p in ipairs(c:GetDescendants()) do
+                if p:IsA("BasePart") then p.CanCollide = true end
+            end
+        end
+    end
+end
 
 UserInputService.JumpRequest:Connect(function()
     if not MOVE.infJump then return end
@@ -1634,10 +1749,26 @@ UserInputService.JumpRequest:Connect(function()
     if h then h:ChangeState(Enum.HumanoidStateType.Jumping) end
 end)
 
+task.spawn(function()
+    while true do
+        task.wait(0.6)
+        if MOVE.antiFall then
+            local root = getRoot()
+            if root and root.Position.Y < -30 then
+                tpToPos(CRIM_POS)
+            end
+        end
+    end
+end)
+
 LP.CharacterAdded:Connect(function()
     watchedHum = nil
+    clearNoclipConns()
+    noclipOffset = nil
+    noclipHoldY = nil
     task.wait(1.2)
     watchHum()
+    if MOVE.noclip then bindNoclip() end
     if MOVE.fly then startFly() end
 end)
 
@@ -1677,6 +1808,7 @@ end
 -- JUGADORES
 --============================================================
 local followTarget = nil
+local savedPos = nil
 
 local function playerItems()
     local t = {}
@@ -1723,19 +1855,21 @@ task.spawn(function()
     end
 end)
 
-local function nearestCriminal()
+local function nearestPlayer(criminalOnly)
     local myRoot = getRoot()
     if not myRoot then return nil end
     local best, bd = nil, math.huge
     for _, p in ipairs(Players:GetPlayers()) do
         if p ~= LP then
-            local tn = p.Team and p.Team.Name
-            if tn and tn:lower():find("crim") then
-                local r = p.Character and p.Character:FindFirstChild("HumanoidRootPart")
-                if r then
-                    local d = (r.Position - myRoot.Position).Magnitude
-                    if d < bd then best, bd = r, d end
-                end
+            local ok = true
+            if criminalOnly then
+                local tn = p.Team and p.Team.Name
+                ok = tn and tn:lower():find("crim") ~= nil
+            end
+            local r = ok and p.Character and p.Character:FindFirstChild("HumanoidRootPart")
+            if r then
+                local d = (r.Position - myRoot.Position).Magnitude
+                if d < bd then best, bd = r, d end
             end
         end
     end
@@ -1799,7 +1933,7 @@ local TabInfo = Window:AddTab("INFO", Icons.code)
 local SubHB = TabHB:AddSubtab("General")
 
 local gHB = SubHB:AddGroup("Hitbox", Icons.dagger, "Left", 230)
-gHB:AddCheckbox({ Name = "Activar hitbox", Default = false, Callback = function(v)
+tog.hb = gHB:AddCheckbox({ Name = "Activar hitbox", Default = false, Callback = function(v)
     HB.enabled = v
     if v then refreshHitboxes() else clearAllHitboxes() end
 end })
@@ -1880,8 +2014,8 @@ end)
 --========================= AIM =========================
 local SubAim = TabAim:AddSubtab("General")
 
-local gAim = SubAim:AddGroup("Aimlock", Icons.crosshairs, "Left", 235)
-gAim:AddCheckbox({ Name = "Activar aim", Default = false, Callback = function(v) AIM.enabled = v end })
+local gAim = SubAim:AddGroup("Aimlock", Icons.crosshairs, "Left", 265)
+tog.aim = gAim:AddCheckbox({ Name = "Activar aim", Default = false, Callback = function(v) AIM.enabled = v end })
 gAim:AddDropdown({ Name = "Parte", Items = { "Head", "Torso", "HumanoidRootPart" }, Callback = function(v) AIM.part = v end })
 gAim:AddSlider({ Name = "FOV", Min = 10, Max = 400, Default = 120, Callback = function(v) AIM.fov = v end })
 gAim:AddSlider({ Name = "Distancia máx.", Min = 20, Max = 1000, Default = 400, Suffix = "m", Callback = function(v) AIM.maxDist = v end })
@@ -1890,11 +2024,13 @@ gAim:AddCheckbox({ Name = "Dibujar FOV", Default = true, Callback = function(v) 
 gAim:AddCheckbox({ Name = "Ignorar mi equipo", Default = true, Callback = function(v) AIM.teamCheck = v end })
 gAim:AddCheckbox({ Name = "Solo con arma", Default = false, Callback = function(v) AIM.onlyGun = v end })
 gAim:AddCheckbox({ Name = "Solo visibles", Default = false, Callback = function(v) AIM.wallCheck = v end })
+tog.autoFire = gAim:AddCheckbox({ Name = "Auto disparo", Default = false, Callback = function(v) AIM.autoFire = v end })
 
-local gAimInfo = SubAim:AddGroup("Info", Icons.ad, "Right", 200)
+local gAimInfo = SubAim:AddGroup("Info", Icons.ad, "Right", 235)
 gAimInfo:AddParagraph("El aim mueve la cámara al objetivo más cercano al centro dentro del FOV.")
 gAimInfo:AddParagraph("Suavizado bajo = más rápido y seco. Suavizado alto = más lento y natural.")
 gAimInfo:AddParagraph("Solo visibles hace un raycast, apunta más lento pero no engancha detrás de paredes.")
+gAimInfo:AddParagraph("Auto disparo aprieta el arma solo mientras haya objetivo en el FOV.")
 
 --========================= ESP =========================
 local SubESP  = TabESP:AddSubtab("General")
@@ -1902,7 +2038,7 @@ local SubESP2 = TabESP:AddSubtab("Datos")
 local SubESP3 = TabESP:AddSubtab("Caja")
 
 local gESP = SubESP:AddGroup("General", Icons.ghost, "Left", 200)
-gESP:AddCheckbox({ Name = "Activar ESP", Default = false, Callback = function(v)
+tog.esp = gESP:AddCheckbox({ Name = "Activar ESP", Default = false, Callback = function(v)
     ESP.enabled = v
     if v then
         for _, p in ipairs(Players:GetPlayers()) do newESP(p) end
@@ -1983,7 +2119,7 @@ refs.fade = gRange:AddCheckbox({ Name = "Desvanecer con distancia", Default = fa
 local SubVis = TabVis:AddSubtab("General")
 
 local gLight = SubVis:AddGroup("Iluminación", Icons.ghost, "Left", 200)
-gLight:AddCheckbox({ Name = "Fullbright", Default = false, Callback = function(v)
+tog.fullbright = gLight:AddCheckbox({ Name = "Fullbright", Default = false, Callback = function(v)
     VIS.fullbright = v
     applyVisual()
 end })
@@ -1995,7 +2131,7 @@ gLight:AddSlider({ Name = "Hora", Min = 0, Max = 24, Default = 14, Callback = fu
     VIS.clock = v
     applyVisual()
 end })
-gLight:AddCheckbox({ Name = "Sin niebla", Default = false, Callback = function(v)
+tog.fog = gLight:AddCheckbox({ Name = "Sin niebla", Default = false, Callback = function(v)
     VIS.fog = v
     applyVisual()
 end })
@@ -2023,8 +2159,9 @@ gVisInfo:AddParagraph("El FOV de cámara cambia el zoom de la vista, no el del a
 --========================= JUGADORES =========================
 local SubPlr = TabPlr:AddSubtab("Jugadores")
 
-local gSel = SubPlr:AddGroup("Selección", Icons.user, "Left", 270)
+local gSel = SubPlr:AddGroup("Selección", Icons.user, "Left", 300)
 local playerDrop = gSel:AddDropdown({ Name = "Jugador", Items = playerItems() })
+local lblSelDist = gSel:AddLabel("distancia: --")
 gSel:AddButton({ Name = "Recargar lista", Callback = function()
     playerDrop:Refresh(playerItems())
 end })
@@ -2049,14 +2186,33 @@ end })
 gSel:AddButton({ Name = "Dejar de espectar", Callback = function() stopSpectate() end })
 gSel:AddButton({ Name = "Volver a mí (todo)", Callback = function() stopFollow() end })
 
-local gPlrUtil = SubPlr:AddGroup("Utilidades", Icons.hammer, "Right", 150)
+task.spawn(function()
+    while true do
+        task.wait(0.35)
+        local p = selectedPlayer(playerDrop)
+        local r = p and p.Character and p.Character:FindFirstChild("HumanoidRootPart")
+        local myRoot = getRoot()
+        if r and myRoot then
+            lblSelDist.Text = "distancia: " .. math.floor((r.Position - myRoot.Position).Magnitude) .. "m"
+        else
+            lblSelDist.Text = "distancia: --"
+        end
+    end
+end)
+
+local gPlrUtil = SubPlr:AddGroup("Utilidades", Icons.hammer, "Right", 195)
+gPlrUtil:AddButton({ Name = "TP al más cercano", Callback = function()
+    local r = nearestPlayer(false)
+    local myRoot = getRoot()
+    if r and myRoot then myRoot.CFrame = r.CFrame * CFrame.new(0, 0, 4) end
+end })
 gPlrUtil:AddButton({ Name = "TP al criminal más cercano", Callback = function()
-    local r = nearestCriminal()
+    local r = nearestPlayer(true)
     local myRoot = getRoot()
     if r and myRoot then myRoot.CFrame = r.CFrame * CFrame.new(0, 0, 4) end
 end })
 gPlrUtil:AddLabel("las listas se actualizan solas al entrar o salir gente")
-gPlrUtil:AddParagraph("Seguir te pega al jugador, espectar solo mueve la cámara. Dejar de espectar te devuelve la cámara sin cortar el seguimiento.")
+gPlrUtil:AddParagraph("Seguir te pega al jugador, espectar solo mueve la cámara.")
 
 Players.PlayerAdded:Connect(function()
     task.wait(0.5)
@@ -2070,29 +2226,36 @@ end)
 --========================= MOVIMIENTO =========================
 local SubMove = TabMove:AddSubtab("General")
 
-local gSpeed = SubMove:AddGroup("Velocidad y salto", Icons.feather, "Left", 175)
-gSpeed:AddCheckbox({ Name = "Cambiar velocidad", Default = false, Callback = function(v)
+local gSpeed = SubMove:AddGroup("Velocidad y salto", Icons.feather, "Left", 320)
+tog.speed = gSpeed:AddCheckbox({ Name = "Cambiar velocidad", Default = false, Callback = function(v)
     MOVE.speed = v
-    if v then
-        enforce()
-    else
-        restoreSpeed()
-    end
+    if v then enforce() else restoreSpeed() end
 end })
 gSpeed:AddSlider({ Name = "Velocidad", Min = 16, Max = 200, Default = 40, Callback = function(v) MOVE.speedVal = v end })
-gSpeed:AddCheckbox({ Name = "Cambiar salto", Default = false, Callback = function(v)
+tog.jump = gSpeed:AddCheckbox({ Name = "Cambiar salto", Default = false, Callback = function(v)
     MOVE.jump = v
-    if v then
-        enforce()
-    else
-        restoreJump()
-    end
+    if v then enforce() else restoreJump() end
 end })
 gSpeed:AddSlider({ Name = "Salto", Min = 50, Max = 300, Default = 80, Callback = function(v) MOVE.jumpVal = v end })
-gSpeed:AddCheckbox({ Name = "Salto infinito", Default = false, Callback = function(v) MOVE.infJump = v end })
+tog.infJump = gSpeed:AddCheckbox({ Name = "Salto infinito", Default = false, Callback = function(v) MOVE.infJump = v end })
+gSpeed:AddButton({ Name = "Preset normal", Callback = function()
+    MOVE.speedVal = 16; MOVE.jumpVal = 50
+    tog.speed:Set(true); tog.jump:Set(true)
+    enforce()
+end })
+gSpeed:AddButton({ Name = "Preset rápido", Callback = function()
+    MOVE.speedVal = 70; MOVE.jumpVal = 120
+    tog.speed:Set(true); tog.jump:Set(true)
+    enforce()
+end })
+gSpeed:AddButton({ Name = "Preset extremo", Callback = function()
+    MOVE.speedVal = 150; MOVE.jumpVal = 250
+    tog.speed:Set(true); tog.jump:Set(true)
+    enforce()
+end })
 
-local gFly = SubMove:AddGroup("Vuelo", Icons.ghost, "Right", 230)
-gFly:AddCheckbox({ Name = "Activar vuelo", Default = false, Callback = function(v)
+local gFly = SubMove:AddGroup("Vuelo", Icons.ghost, "Right", 250)
+tog.fly = gFly:AddCheckbox({ Name = "Activar vuelo", Default = false, Callback = function(v)
     MOVE.fly = v
     if v then startFly() else stopFly() end
 end })
@@ -2103,20 +2266,24 @@ local bDn = gFly:AddButton({ Name = "▼ Bajar", Callback = function() end })
 holdBtn(bUp, function() flyUp = true end, function() flyUp = false end)
 holdBtn(bDn, function() flyDown = true end, function() flyDown = false end)
 
-local gPhys = SubMove:AddGroup("Físicas", Icons.hammer, "Right", 175)
-gPhys:AddCheckbox({ Name = "Noclip", Default = false, Callback = function(v)
-    MOVE.noclip = v
-    if not v then
-        local c = LP.Character
-        if c then
-            for _, p in ipairs(c:GetDescendants()) do
-                if p:IsA("BasePart") then p.CanCollide = true end
-            end
-        end
-    end
-end })
-gPhys:AddCheckbox({ Name = "Cambiar gravedad", Default = false, Callback = function(v) MOVE.gravity = v end })
+local gPhys = SubMove:AddGroup("Físicas", Icons.hammer, "Right", 275)
+tog.noclip = gPhys:AddCheckbox({ Name = "Noclip (respeta piso)", Default = false, Callback = function(v) setNoclip(v) end })
+gPhys:AddCheckbox({ Name = "Noclip flotante", Default = false, Callback = function(v) MOVE.noclipFloat = v end })
+tog.antiFall = gPhys:AddCheckbox({ Name = "Anti caída", Default = false, Callback = function(v) MOVE.antiFall = v end })
+tog.gravity = gPhys:AddCheckbox({ Name = "Cambiar gravedad", Default = false, Callback = function(v) MOVE.gravity = v end })
 gPhys:AddSlider({ Name = "Gravedad", Min = 0, Max = 400, Default = 196, Callback = function(v) MOVE.gravityVal = v end })
+gPhys:AddButton({ Name = "Dash", Callback = function()
+    local root = getRoot()
+    if not root then return end
+    local dir = workspace.CurrentCamera.CFrame.LookVector
+    root.AssemblyLinearVelocity = Vector3.new(dir.X * 95, 22, dir.Z * 95)
+end })
+gPhys:AddButton({ Name = "Impulso arriba", Callback = function()
+    local root = getRoot()
+    if not root then return end
+    local v = root.AssemblyLinearVelocity
+    root.AssemblyLinearVelocity = Vector3.new(v.X, 95, v.Z)
+end })
 gPhys:AddButton({ Name = "Reset (morir)", Callback = function()
     local h = getHum()
     if h then h.Health = 0 end
@@ -2125,7 +2292,7 @@ end })
 --========================= MUNDO =========================
 local SubWorld = TabWorld:AddSubtab("General")
 
-local gWorld = SubWorld:AddGroup("Teleports", Icons.hammer, "Left", 240)
+local gWorld = SubWorld:AddGroup("Teleports", Icons.hammer, "Left", 280)
 gWorld:AddButton({ Name = "Volverse criminal (TP)", Callback = function()
     tpToPos(CRIM_POS)
 end })
@@ -2145,15 +2312,22 @@ gWorld:AddButton({ Name = "TP a coordenadas", Callback = function()
         tpToPos(Vector3.new(x, y, z))
     end
 end })
+gWorld:AddButton({ Name = "Guardar posición", Callback = function()
+    local root = getRoot()
+    if root then savedPos = root.Position end
+end })
+gWorld:AddButton({ Name = "Volver a la guardada", Callback = function()
+    if savedPos then tpToPos(savedPos) end
+end })
 gWorld:AddButton({ Name = "Caer al suelo", Callback = function()
     local root = getRoot()
     if root then root.CFrame = root.CFrame + Vector3.new(0, -6, 0) end
 end })
 
-local gWorldInfo = SubWorld:AddGroup("Info", Icons.ad, "Right", 200)
+local gWorldInfo = SubWorld:AddGroup("Info", Icons.ad, "Right", 220)
 gWorldInfo:AddParagraph("El TP criminal sirve para ir a la zona de escape y cambiar de equipo.")
+gWorldInfo:AddParagraph("Guardar posición y Volver a la guardada sirven para marcar un punto y volver.")
 gWorldInfo:AddParagraph("Las coordenadas van separadas por coma, por ejemplo: 10, 5, 20")
-gWorldInfo:AddParagraph("Si quedás trabado adentro de algo, usá Caer al suelo o el reset de MOVIMIENTO.")
 
 --========================= SERVIDOR =========================
 local SubSrv = TabSrv:AddSubtab("General")
@@ -2210,28 +2384,43 @@ end })
 --========================= INFO =========================
 local SubInfo = TabInfo:AddSubtab("Info")
 
+local function panic()
+    for _, t in pairs(tog) do pcall(function() t:Set(false) end) end
+    stopFollow()
+    VIS.brightness = nil
+    VIS.clock = nil
+    VIS.fov = nil
+    local cam = workspace.CurrentCamera
+    if cam then cam.FieldOfView = 70 end
+    applyVisual()
+end
+
+local gPanic = SubInfo:AddGroup("Pánico", Icons.ad, "Left", 60)
+gPanic:AddButton({ Name = "Apagar todo", Callback = function() panic() end })
+gPanic:AddLabel("desactiva todas las funciones de una")
+
 local gCredit = SubInfo:AddGroup("Creador", Icons.crown, "Left", 120)
 gCredit:AddLabel("script made by: xionyx_12", Theme.Accent)
 gCredit:AddLabel("(en tiktok / on tiktok)")
-gCredit:AddLabel("Prison Life · v25")
+gCredit:AddLabel("Prison Life · v27")
 
-local gHelp = SubInfo:AddGroup("Cómo se usa", Icons.feather, "Left", 280)
+local gHelp = SubInfo:AddGroup("Cómo se usa", Icons.feather, "Left", 300)
 gHelp:AddParagraph("HITBOX: activá el expander y elegí los equipos donde querés que aplique.")
-gHelp:AddParagraph("AIM: activalo, bajá el FOV y ajustá el suavizado. Mientras está activo la cámara persigue al objetivo.")
+gHelp:AddParagraph("AIM: activalo, bajá el FOV y ajustá el suavizado. Auto disparo aprieta el arma solo.")
 gHelp:AddParagraph("ESP: activalo, elegí un preset y ajustá lo que quieras en Datos y Caja.")
-gHelp:AddParagraph("JUGADORES: elegí uno de la lista y usá TP, Seguir o Espectar. Dejar de espectar te devuelve la cámara.")
-gHelp:AddParagraph("MOVIMIENTO: la velocidad y el salto se reaplican solos aunque el juego los cambie.")
-gHelp:AddParagraph("MUNDO: TP criminal, TP spawn y TP por coordenadas.")
+gHelp:AddParagraph("JUGADORES: elegí uno de la lista y usá TP, Seguir o Espectar.")
+gHelp:AddParagraph("MOVIMIENTO: presets de velocidad, vuelo, noclip que respeta el piso, dash e impulso.")
+gHelp:AddParagraph("MUNDO: TP criminal, TP spawn, guardar posición y TP por coordenadas.")
 gHelp:AddParagraph("SERVIDOR: rejoin, server hop y anti-AFK.")
 gHelp:AddParagraph("La X cierra el menú y el botón flotante lo vuelve a abrir.")
 
-local gNote = SubInfo:AddGroup("Notas", Icons.ad, "Right", 280)
+local gNote = SubInfo:AddGroup("Notas", Icons.ad, "Right", 300)
 gNote:AddParagraph("A los presos tranquilos no les entra daño aunque la caja los marque: es del juego, no del script.")
 gNote:AddParagraph("Si un jugador está sentado en un auto la hitbox se pausa para no romper el asiento, y vuelve al bajarse.")
 gNote:AddParagraph("La caja visual es solo referencia, el daño lo da el hitbox real.")
-gNote:AddParagraph("El vuelo usa el botón de subir y bajar mantenido, soltás y se frena.")
-gNote:AddParagraph("El aim mueve la cámara, no dispara solo: seguí apretando el gatillo.")
-gNote:AddParagraph("Si el servidor tiene anti-cheat de velocidad, dejá la velocidad en 60 o menos.")
+gNote:AddParagraph("El noclip te sostiene en el piso: atravesás paredes pero no te caés. Noclip flotante te deja quieto en el aire.")
+gNote:AddParagraph("El aim mueve la cámara, no dispara solo salvo que actives Auto disparo.")
+gNote:AddParagraph("Si el servidor tiene anti-cheat de velocidad, usá el preset normal o rápido.")
 
 local gCred2 = SubInfo:AddGroup("Créditos", Icons.save, "Right", 90)
 gCred2:AddParagraph("Hecho por xionyx_12 en TikTok. Si lo ves publicado por otra cuenta, es copia.")
