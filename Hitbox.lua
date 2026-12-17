@@ -379,6 +379,27 @@ function Library:CreateWindow(cfg)
     end
     Window.Animate = animatePage
 
+    local function stagger(page)
+        if not page then return end
+        local i = 0
+        for _, holder in ipairs(page:GetChildren()) do
+            if holder:IsA("Frame") then
+                local box = holder:FindFirstChild("GroupBox")
+                if box then
+                    i += 1
+                    box.BackgroundTransparency = 0.9
+                    box.Position = UDim2.fromOffset(0, 27)
+                    task.delay(i * 0.04, function()
+                        if not box.Parent then return end
+                        Tween(box, .3, { BackgroundTransparency = 0 })
+                        Tween(box, .3, { Position = UDim2.fromOffset(0, 20) })
+                    end)
+                end
+            end
+        end
+    end
+    Window.Stagger = stagger
+
     local currentPopup = nil
     local function openPopup(closeFn)
         if currentPopup and currentPopup ~= closeFn then pcall(currentPopup) end
@@ -392,17 +413,71 @@ function Library:CreateWindow(cfg)
         end
     end
 
+    local toastHolder = New("Frame", {
+        Size = UDim2.fromOffset(200, 240), AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -14, 1, -14),
+        BackgroundTransparency = 1, Parent = gui,
+    }, { New("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder,
+        VerticalAlignment = Enum.VerticalAlignment.Bottom, HorizontalAlignment = Enum.HorizontalAlignment.Right }) })
+
+    local toastN = 0
+    function Window:Notify(text)
+        toastN += 1
+        local f = New("Frame", {
+            Size = UDim2.fromOffset(180, 28), BackgroundColor3 = Theme.FrameActive,
+            BackgroundTransparency = 1, LayoutOrder = toastN, Parent = toastHolder,
+        }, { Corner(6), Stroke(Theme.Accent, 1) })
+        local st = f:FindFirstChildOfClass("UIStroke")
+        local l = Label({ Text = tostring(text), TextSize = 11, TextTransparency = 1,
+            TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1), Parent = f })
+        Tween(f, .18, { BackgroundTransparency = 0.15 })
+        Tween(l, .18, { TextTransparency = 0 })
+        if st then Tween(st, .18, { Transparency = 0.45 }) end
+        task.delay(1.7, function()
+            if not f.Parent then return end
+            Tween(f, .22, { BackgroundTransparency = 1 })
+            Tween(l, .22, { TextTransparency = 1 })
+            if st then Tween(st, .22, { Transparency = 1 }) end
+            task.wait(.3)
+            if f.Parent then f:Destroy() end
+        end)
+    end
+
     local fab = New("TextButton", {
         Name = "Open", Size = UDim2.fromOffset(44, 44), Position = UDim2.new(1, -56, 0.5, -22),
         BackgroundColor3 = Theme.FrameActive, Text = "V", Font = Theme.FontBold, TextSize = 18,
         TextColor3 = Theme.Accent, AutoButtonColor = false, Visible = false, Parent = gui,
     }, { Corner(22), Stroke(Theme.Accent, 0.5) })
+    local fabStroke = fab:FindFirstChildOfClass("UIStroke")
 
+    task.spawn(function()
+        while true do
+            task.wait(0.8)
+            if fab.Visible and fabStroke then
+                Tween(fabStroke, .4, { Transparency = 0.1 })
+                task.wait(.4)
+                Tween(fabStroke, .4, { Transparency = 0.6 })
+            end
+        end
+    end)
+
+    local winTween = nil
     local function setVisible(v)
         closePopup()
-        main.Visible = v
-        fab.Visible = not v
-        Tween(blur, .3, { Size = v and (cfg.Blur or 12) or 0 })
+        if winTween then pcall(function() winTween:Cancel() end) end
+        if v then
+            main.Visible = true
+            fab.Visible = false
+            main.Position = UDim2.fromScale(0.5, 0.575)
+            winTween = Tween(main, .3, { Position = UDim2.fromScale(0.5, 0.5) }, Enum.EasingStyle.Back)
+            Tween(blur, .3, { Size = cfg.Blur or 12 })
+        else
+            fab.Visible = true
+            winTween = Tween(main, .18, { Position = UDim2.fromScale(0.5, 0.56) })
+            Tween(blur, .22, { Size = 0 })
+            task.delay(.18, function()
+                if fab.Visible then main.Visible = false end
+            end)
+        end
     end
     Window.SetVisible = setVisible
     closeBtn.MouseButton1Click:Connect(function() setVisible(false) end)
@@ -425,6 +500,7 @@ function Library:CreateWindow(cfg)
         local dragArea = New("Frame", { Size = UDim2.fromOffset(170, 60), BackgroundTransparency = 1, Parent = main })
         local function begin(input)
             if isPtr(input) then
+                if winTween then pcall(function() winTween:Cancel() end) end
                 dragging, dragStart, startPos = true, input.Position, main.Position
                 input.Changed:Connect(function() if input.UserInputState == Enum.UserInputState.End then dragging = false end end)
             end
@@ -461,8 +537,13 @@ function Library:CreateWindow(cfg)
             Size = UDim2.fromOffset(150, 23), BackgroundColor3 = Theme.FrameActive, BackgroundTransparency = 1,
             AutoButtonColor = false, Text = "", LayoutOrder = nextOrder(), Parent = tabList,
         }, { Corner(5) })
+        local bar = New("Frame", {
+            Size = UDim2.new(0, 2, 1, -9), Position = UDim2.fromOffset(4, 4),
+            BackgroundColor3 = Theme.Accent, BackgroundTransparency = 1, BorderSizePixel = 0, Parent = btn,
+        }, { Corner(1) })
         Icon(icon or "", 13, Theme.Accent, { Position = UDim2.fromOffset(10, 5), Parent = btn })
         Label({ Text = name, Size = UDim2.fromOffset(110, 23), Position = UDim2.fromOffset(33, 0), Parent = btn })
+        Tab.Indicator = bar
 
         local subBar = New("Frame", {
             Size = UDim2.fromScale(1, 1), BackgroundColor3 = Theme.Button, Visible = false, Parent = subHolder,
@@ -481,13 +562,20 @@ function Library:CreateWindow(cfg)
             closePopup()
             for _, t in ipairs(Window.Tabs) do
                 Tween(t.Button, .3, { BackgroundTransparency = 1 })
+                if t.Indicator then Tween(t.Indicator, .25, { BackgroundTransparency = 1 }) end
                 t.SubBar.Visible = false
                 for _, s in ipairs(t.Subtabs) do s.Page.Visible = false end
             end
             Window.CurrentTab = Tab
             Tween(btn, .3, { BackgroundTransparency = 0.5 })
+            if bar then Tween(bar, .25, { BackgroundTransparency = 0 }) end
             layoutSubs()
-            if Tab.Current then Tab.Current.Page.Visible = true elseif Tab.Subtabs[1] then Tab.Subtabs[1]:Select() end
+            if Tab.Current then
+                Tab.Current.Page.Visible = true
+                stagger(Tab.Current.Page)
+            elseif Tab.Subtabs[1] then
+                Tab.Subtabs[1]:Select()
+            end
             animatePage()
         end
         btn.MouseButton1Click:Connect(function() Tab:Select() end)
@@ -522,6 +610,7 @@ function Library:CreateWindow(cfg)
                 page.Visible = true
                 Tween(sb, .3, { BackgroundTransparency = 0.2 })
                 sb.TextColor3 = Theme.Text
+                stagger(page)
                 animatePage()
             end
             sb.MouseButton1Click:Connect(function() Sub:Select() end)
@@ -540,7 +629,7 @@ function Library:CreateWindow(cfg)
                 end
                 Label({ Text = gname, TextTransparency = 0.5, Size = UDim2.fromOffset(200, 16), Position = UDim2.fromOffset(tx, 0), Parent = holder })
                 local box = New("Frame", {
-                    Size = UDim2.new(1, 0, 1, -20), Position = UDim2.fromOffset(0, 20),
+                    Name = "GroupBox", Size = UDim2.new(1, 0, 1, -20), Position = UDim2.fromOffset(0, 20),
                     BackgroundColor3 = Theme.GroupBoxBg, BorderSizePixel = 0, Parent = holder,
                 }, { Corner(6), Stroke() })
                 local list = New("ScrollingFrame", {
@@ -594,20 +683,20 @@ function Library:CreateWindow(cfg)
                     local suffix = o.Suffix or ""
                     local r = row(16)
                     Label({ Text = o.Name, TextColor3 = Theme.TextDisabled, Size = UDim2.new(1, -135, 1, 0), Parent = r })
-                    local bar = New("TextButton", {
+                    local bar2 = New("TextButton", {
                         Size = UDim2.fromOffset(92, 4), Position = UDim2.new(1, -130, 0, 6),
                         BackgroundColor3 = Theme.FrameActive, AutoButtonColor = false, Text = "", Parent = r,
                     }, { Corner(5) })
-                    local fill = New("Frame", { Size = UDim2.new(0, 0, 1, 0), BackgroundColor3 = Theme.Accent, BorderSizePixel = 0, Parent = bar }, { Corner(5) })
+                    local fill = New("Frame", { Size = UDim2.new(0, 0, 1, 0), BackgroundColor3 = Theme.Accent, BorderSizePixel = 0, Parent = bar2 }, { Corner(5) })
                     local grab = New("Frame", {
                         Size = UDim2.fromOffset(12, 12), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0, -2, 0.5, 0),
-                        BackgroundColor3 = Theme.Accent, Parent = bar,
+                        BackgroundColor3 = Theme.Accent, Parent = bar2,
                     }, { Corner(6) })
-                    local box = New("Frame", {
+                    local box2 = New("Frame", {
                         Size = UDim2.fromOffset(30, 17), Position = UDim2.new(1, -30, 0, 1),
                         BackgroundColor3 = Theme.FrameInactive, Parent = r,
                     }, { Corner(4), Stroke() })
-                    local vt = Label({ Text = "", TextSize = 12, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1), Parent = box })
+                    local vt = Label({ Text = "", TextSize = 12, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1), Parent = box2 })
                     local obj = {}
                     function obj:Set(v, instant)
                         v = math.clamp(v, min, max)
@@ -623,8 +712,8 @@ function Library:CreateWindow(cfg)
                     end
                     function obj:Get() return val end
                     local sliding = false
-                    local function update(x) obj:Set(min + (max - min) * math.clamp((x - bar.AbsolutePosition.X) / bar.AbsoluteSize.X, 0, 1)) end
-                    bar.InputBegan:Connect(function(i) if isPtr(i) then sliding = true; update(i.Position.X) end end)
+                    local function update(x) obj:Set(min + (max - min) * math.clamp((x - bar2.AbsolutePosition.X) / bar2.AbsoluteSize.X, 0, 1)) end
+                    bar2.InputBegan:Connect(function(i) if isPtr(i) then sliding = true; update(i.Position.X) end end)
                     UserInputService.InputEnded:Connect(function(i) if isPtr(i) then sliding = false end end)
                     UserInputService.InputChanged:Connect(function(i)
                         if sliding and isMove(i) then update(i.Position.X) end
@@ -639,14 +728,14 @@ function Library:CreateWindow(cfg)
                     local r = row(20)
                     r.ZIndex = 5
                     Label({ Text = o.Name, TextColor3 = Theme.TextDisabled, Size = UDim2.new(1, -135, 1, 0), Parent = r })
-                    local box = New("TextButton", {
+                    local box2 = New("TextButton", {
                         Size = UDim2.fromOffset(130, 20), Position = UDim2.new(1, -130, 0, 0),
                         BackgroundColor3 = Theme.FrameInactive, AutoButtonColor = false, Text = "", Parent = r,
                     }, { Corner(3), Stroke() })
                     local pv = Label({ Text = tostring(sel or ""), TextColor3 = Theme.TextDisabled, ClipsDescendants = true,
-                        Size = UDim2.new(1, -24, 1, 0), Position = UDim2.fromOffset(4, 0), Parent = box })
+                        Size = UDim2.new(1, -24, 1, 0), Position = UDim2.fromOffset(4, 0), Parent = box2 })
                     Label({ Text = "▼", TextSize = 9, TextXAlignment = Enum.TextXAlignment.Center,
-                        Size = UDim2.fromOffset(14, 20), Position = UDim2.new(1, -17, 0, 0), Parent = box })
+                        Size = UDim2.fromOffset(14, 20), Position = UDim2.new(1, -17, 0, 0), Parent = box2 })
 
                     local popup = New("ScrollingFrame", {
                         Visible = false, ZIndex = 50, Size = UDim2.fromOffset(130, 0),
@@ -678,7 +767,7 @@ function Library:CreateWindow(cfg)
                         openPopup(function() obj:Close() end)
                         open = true
                         build()
-                        local ap = box.AbsolutePosition
+                        local ap = box2.AbsolutePosition
                         local vp = workspace.CurrentCamera.ViewportSize
                         local h = math.min(math.max(#items, 1), 8) * 20
                         popup.Position = UDim2.fromOffset(
@@ -700,14 +789,14 @@ function Library:CreateWindow(cfg)
                         if open then build() end
                     end
                     function obj:Get() return sel end
-                    box.MouseEnter:Connect(function() Tween(box, .2, { BackgroundColor3 = Theme.FrameInactive:Lerp(Theme.FrameActive, .5) }) end)
-                    box.MouseLeave:Connect(function() Tween(box, .2, { BackgroundColor3 = Theme.FrameInactive }) end)
+                    box2.MouseEnter:Connect(function() Tween(box2, .2, { BackgroundColor3 = Theme.FrameInactive:Lerp(Theme.FrameActive, .5) }) end)
+                    box2.MouseLeave:Connect(function() Tween(box2, .2, { BackgroundColor3 = Theme.FrameInactive }) end)
                     UserInputService.InputBegan:Connect(function(i)
                         if i.UserInputType ~= Enum.UserInputType.MouseButton1
                             and i.UserInputType ~= Enum.UserInputType.Touch then return end
-                        if not isShown(box) then return end
+                        if not isShown(box2) then return end
                         local m = i.Position
-                        if inRect(m, box.AbsolutePosition, box.AbsoluteSize) then
+                        if inRect(m, box2.AbsolutePosition, box2.AbsoluteSize) then
                             if open then obj:Close() else obj:Open() end
                             return
                         end
@@ -1935,7 +2024,13 @@ local SubHB = TabHB:AddSubtab("General")
 local gHB = SubHB:AddGroup("Hitbox", Icons.dagger, "Left", 230)
 tog.hb = gHB:AddCheckbox({ Name = "Activar hitbox", Default = false, Callback = function(v)
     HB.enabled = v
-    if v then refreshHitboxes() else clearAllHitboxes() end
+    if v then
+        refreshHitboxes()
+        Window:Notify("hitbox activada")
+    else
+        clearAllHitboxes()
+        Window:Notify("hitbox apagada")
+    end
 end })
 gHB:AddSlider({ Name = "Tamaño", Min = 2, Max = 14, Default = 4, Callback = function(v)
     HB.size = v
@@ -1962,6 +2057,7 @@ local gUtil = SubHB:AddGroup("Utilidades", Icons.hammer, "Left", 110)
 gUtil:AddButton({ Name = "Restaurar hitboxes", Callback = function()
     clearAllHitboxes()
     if HB.enabled then refreshHitboxes() end
+    Window:Notify("hitboxes restauradas")
 end })
 gUtil:AddLabel("el TP criminal está en la pestaña MUNDO")
 
@@ -2015,7 +2111,10 @@ end)
 local SubAim = TabAim:AddSubtab("General")
 
 local gAim = SubAim:AddGroup("Aimlock", Icons.crosshairs, "Left", 265)
-tog.aim = gAim:AddCheckbox({ Name = "Activar aim", Default = false, Callback = function(v) AIM.enabled = v end })
+tog.aim = gAim:AddCheckbox({ Name = "Activar aim", Default = false, Callback = function(v)
+    AIM.enabled = v
+    Window:Notify(v and "aim activado" or "aim apagado")
+end })
 gAim:AddDropdown({ Name = "Parte", Items = { "Head", "Torso", "HumanoidRootPart" }, Callback = function(v) AIM.part = v end })
 gAim:AddSlider({ Name = "FOV", Min = 10, Max = 400, Default = 120, Callback = function(v) AIM.fov = v end })
 gAim:AddSlider({ Name = "Distancia máx.", Min = 20, Max = 1000, Default = 400, Suffix = "m", Callback = function(v) AIM.maxDist = v end })
@@ -2042,8 +2141,10 @@ tog.esp = gESP:AddCheckbox({ Name = "Activar ESP", Default = false, Callback = f
     ESP.enabled = v
     if v then
         for _, p in ipairs(Players:GetPlayers()) do newESP(p) end
+        Window:Notify("ESP activado")
     else
         clearESP()
+        Window:Notify("ESP apagado")
     end
 end })
 gESP:AddColorPicker({ Name = "Color", Default = ESP.color, Callback = function(c) ESP.color = c end })
@@ -2072,6 +2173,7 @@ local function applyPreset(kind)
         s(refs.showHealthText, true); s(refs.showBox, true); s(refs.boxStyle, "Completo")
         s(refs.showDot, false); s(refs.showTeam, true); s(refs.fade, false)
     end
+    Window:Notify("preset " .. kind)
 end
 
 gPreset:AddButton({ Name = "Limpio", Callback = function() applyPreset("limpio") end })
@@ -2122,6 +2224,7 @@ local gLight = SubVis:AddGroup("Iluminación", Icons.ghost, "Left", 200)
 tog.fullbright = gLight:AddCheckbox({ Name = "Fullbright", Default = false, Callback = function(v)
     VIS.fullbright = v
     applyVisual()
+    Window:Notify(v and "fullbright activado" or "fullbright apagado")
 end })
 gLight:AddSlider({ Name = "Brillo", Min = 0, Max = 5, Default = 1, Callback = function(v)
     VIS.brightness = v
@@ -2150,6 +2253,7 @@ gCam:AddButton({ Name = "Restablecer", Callback = function()
     local cam = workspace.CurrentCamera
     if cam then cam.FieldOfView = 70 end
     applyVisual()
+    Window:Notify("visual restablecido")
 end })
 
 local gVisInfo = SubVis:AddGroup("Info", Icons.ad, "Right", 210)
@@ -2169,11 +2273,17 @@ gSel:AddButton({ Name = "Teleport a jugador", Callback = function()
     local p = selectedPlayer(playerDrop)
     local r = p and p.Character and p.Character:FindFirstChild("HumanoidRootPart")
     local myRoot = getRoot()
-    if r and myRoot then myRoot.CFrame = r.CFrame * CFrame.new(0, 0, 4) end
+    if r and myRoot then
+        myRoot.CFrame = r.CFrame * CFrame.new(0, 0, 4)
+        Window:Notify("tp a " .. p.Name)
+    end
 end })
 gSel:AddButton({ Name = "Seguir jugador", Callback = function()
     local p = selectedPlayer(playerDrop)
-    if p then followTarget = p end
+    if p then
+        followTarget = p
+        Window:Notify("siguiendo a " .. p.Name)
+    end
 end })
 gSel:AddButton({ Name = "Espectar jugador", Callback = function()
     local p = selectedPlayer(playerDrop)
@@ -2181,9 +2291,13 @@ gSel:AddButton({ Name = "Espectar jugador", Callback = function()
     if h then
         followTarget = nil
         workspace.CurrentCamera.CameraSubject = h
+        Window:Notify("espectando a " .. p.Name)
     end
 end })
-gSel:AddButton({ Name = "Dejar de espectar", Callback = function() stopSpectate() end })
+gSel:AddButton({ Name = "Dejar de espectar", Callback = function()
+    stopSpectate()
+    Window:Notify("espectar apagado")
+end })
 gSel:AddButton({ Name = "Volver a mí (todo)", Callback = function() stopFollow() end })
 
 task.spawn(function()
@@ -2242,22 +2356,31 @@ gSpeed:AddButton({ Name = "Preset normal", Callback = function()
     MOVE.speedVal = 16; MOVE.jumpVal = 50
     tog.speed:Set(true); tog.jump:Set(true)
     enforce()
+    Window:Notify("preset normal")
 end })
 gSpeed:AddButton({ Name = "Preset rápido", Callback = function()
     MOVE.speedVal = 70; MOVE.jumpVal = 120
     tog.speed:Set(true); tog.jump:Set(true)
     enforce()
+    Window:Notify("preset rápido")
 end })
 gSpeed:AddButton({ Name = "Preset extremo", Callback = function()
     MOVE.speedVal = 150; MOVE.jumpVal = 250
     tog.speed:Set(true); tog.jump:Set(true)
     enforce()
+    Window:Notify("preset extremo")
 end })
 
 local gFly = SubMove:AddGroup("Vuelo", Icons.ghost, "Right", 250)
 tog.fly = gFly:AddCheckbox({ Name = "Activar vuelo", Default = false, Callback = function(v)
     MOVE.fly = v
-    if v then startFly() else stopFly() end
+    if v then
+        startFly()
+        Window:Notify("vuelo activado")
+    else
+        stopFly()
+        Window:Notify("vuelo apagado")
+    end
 end })
 gFly:AddSlider({ Name = "Velocidad de vuelo", Min = 10, Max = 250, Default = 60, Callback = function(v) MOVE.flySpeed = v end })
 gFly:AddCheckbox({ Name = "Avanzar con la cámara", Default = true, Callback = function(v) MOVE.flyMove = v end })
@@ -2267,7 +2390,10 @@ holdBtn(bUp, function() flyUp = true end, function() flyUp = false end)
 holdBtn(bDn, function() flyDown = true end, function() flyDown = false end)
 
 local gPhys = SubMove:AddGroup("Físicas", Icons.hammer, "Right", 275)
-tog.noclip = gPhys:AddCheckbox({ Name = "Noclip (respeta piso)", Default = false, Callback = function(v) setNoclip(v) end })
+tog.noclip = gPhys:AddCheckbox({ Name = "Noclip (respeta piso)", Default = false, Callback = function(v)
+    setNoclip(v)
+    Window:Notify(v and "noclip activado" or "noclip apagado")
+end })
 gPhys:AddCheckbox({ Name = "Noclip flotante", Default = false, Callback = function(v) MOVE.noclipFloat = v end })
 tog.antiFall = gPhys:AddCheckbox({ Name = "Anti caída", Default = false, Callback = function(v) MOVE.antiFall = v end })
 tog.gravity = gPhys:AddCheckbox({ Name = "Cambiar gravedad", Default = false, Callback = function(v) MOVE.gravity = v end })
@@ -2277,6 +2403,7 @@ gPhys:AddButton({ Name = "Dash", Callback = function()
     if not root then return end
     local dir = workspace.CurrentCamera.CFrame.LookVector
     root.AssemblyLinearVelocity = Vector3.new(dir.X * 95, 22, dir.Z * 95)
+    Window:Notify("dash")
 end })
 gPhys:AddButton({ Name = "Impulso arriba", Callback = function()
     local root = getRoot()
@@ -2295,12 +2422,14 @@ local SubWorld = TabWorld:AddSubtab("General")
 local gWorld = SubWorld:AddGroup("Teleports", Icons.hammer, "Left", 280)
 gWorld:AddButton({ Name = "Volverse criminal (TP)", Callback = function()
     tpToPos(CRIM_POS)
+    Window:Notify("tp criminal")
 end })
 gWorld:AddLabel("te lleva al punto de escape del patio")
 gWorld:AddButton({ Name = "TP al spawn", Callback = function()
     local sp = workspace:FindFirstChildOfClass("SpawnLocation")
     if sp then
         tpToPos(sp.Position + Vector3.new(0, 4, 0))
+        Window:Notify("tp spawn")
     end
 end })
 local coordBox = gWorld:AddTextbox({ Name = "Coordenadas", Placeholder = "x,y,z" })
@@ -2310,14 +2439,21 @@ gWorld:AddButton({ Name = "TP a coordenadas", Callback = function()
     local x, y, z = tonumber(a), tonumber(b), tonumber(c)
     if x and y and z then
         tpToPos(Vector3.new(x, y, z))
+        Window:Notify("tp a coordenadas")
     end
 end })
 gWorld:AddButton({ Name = "Guardar posición", Callback = function()
     local root = getRoot()
-    if root then savedPos = root.Position end
+    if root then
+        savedPos = root.Position
+        Window:Notify("posición guardada")
+    end
 end })
 gWorld:AddButton({ Name = "Volver a la guardada", Callback = function()
-    if savedPos then tpToPos(savedPos) end
+    if savedPos then
+        tpToPos(savedPos)
+        Window:Notify("volviendo")
+    end
 end })
 gWorld:AddButton({ Name = "Caer al suelo", Callback = function()
     local root = getRoot()
@@ -2353,16 +2489,20 @@ end)
 
 local gSrv = SubSrv:AddGroup("Acciones", Icons.save, "Right", 175)
 gSrv:AddButton({ Name = "Rejoin", Callback = function()
+    Window:Notify("rejoin")
     TeleportService:Teleport(game.PlaceId, LP)
 end })
 local lblHop = gSrv:AddLabel("server hop listo")
 gSrv:AddButton({ Name = "Server hop", Callback = function()
     lblHop.Text = "buscando servidores..."
+    Window:Notify("buscando servidores")
     local ok, err = serverHop()
     if not ok then
         lblHop.Text = "error: " .. tostring(err)
+        Window:Notify("error al saltar")
     else
         lblHop.Text = "saltando de servidor..."
+        Window:Notify("saltando")
     end
 end })
 gSrv:AddCheckbox({ Name = "Anti-AFK", Default = false, Callback = function(v)
@@ -2373,11 +2513,13 @@ gSrv:AddCheckbox({ Name = "Anti-AFK", Default = false, Callback = function(v)
                 VirtualUser:ClickButton2(Vector2.zero)
             end)
         end
+        Window:Notify("anti-afk activado")
     else
         if Library._antiAfk then
             Library._antiAfk:Disconnect()
             Library._antiAfk = nil
         end
+        Window:Notify("anti-afk apagado")
     end
 end })
 
@@ -2393,6 +2535,7 @@ local function panic()
     local cam = workspace.CurrentCamera
     if cam then cam.FieldOfView = 70 end
     applyVisual()
+    Window:Notify("todo apagado")
 end
 
 local gPanic = SubInfo:AddGroup("Pánico", Icons.ad, "Left", 60)
@@ -2402,7 +2545,7 @@ gPanic:AddLabel("desactiva todas las funciones de una")
 local gCredit = SubInfo:AddGroup("Creador", Icons.crown, "Left", 120)
 gCredit:AddLabel("script made by: xionyx_12", Theme.Accent)
 gCredit:AddLabel("(en tiktok / on tiktok)")
-gCredit:AddLabel("Prison Life · v27")
+gCredit:AddLabel("Prison Life · v28")
 
 local gHelp = SubInfo:AddGroup("Cómo se usa", Icons.feather, "Left", 300)
 gHelp:AddParagraph("HITBOX: activá el expander y elegí los equipos donde querés que aplique.")
