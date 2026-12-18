@@ -10,7 +10,6 @@ local RunService       = game:GetService("RunService")
 local TeleportService  = game:GetService("TeleportService")
 local HttpService      = game:GetService("HttpService")
 local VirtualUser      = game:GetService("VirtualUser")
-local RS               = game:GetService("ReplicatedStorage")
 local LP               = Players.LocalPlayer
 
 for _, p in ipairs(workspace:GetChildren()) do
@@ -72,29 +71,6 @@ local AIM = {
     wallCheck = false,
     autoFire = false,
 }
-
-local SILENT = {
-    enabled = false,
-    part = "Torso",
-    fov = 90,
-    maxDist = 500,
-    teamCheck = true,
-    visible = false,
-}
-
-local WALLBANG = {
-    enabled = false,
-    fov = 40,
-    maxDist = 500,
-}
-
-local RAPID = {
-    enabled = false,
-    count = 3,
-    step = 0.03,
-}
-
-local STATS = { enabled = false }
 
 local MOVE = {
     speed = false,
@@ -1568,7 +1544,8 @@ local function aimTeamOk(plr)
     return true
 end
 
-local function visiblePart(part)
+local function isVisibleFromCam(part)
+    if not AIM.wallCheck then return true end
     local cam = workspace.CurrentCamera
     local rp = RaycastParams.new()
     rp.FilterType = Enum.RaycastFilterType.Exclude
@@ -1577,11 +1554,6 @@ local function visiblePart(part)
     rp.FilterDescendantsInstances = ign
     local res = workspace:Raycast(cam.CFrame.Position, part.Position - cam.CFrame.Position, rp)
     return res == nil
-end
-
-local function isVisibleFromCam(part)
-    if not AIM.wallCheck then return true end
-    return visiblePart(part)
 end
 
 local function pickTarget()
@@ -1655,174 +1627,6 @@ task.spawn(function()
         end
     end
 end)
-
---============================================================
--- SILENT AIM / WALLBANG / RAPID FIRE
---============================================================
-local silentPart = "Torso"
-
-local function silentTeamOk(plr)
-    if not SILENT.teamCheck then return true end
-    local myTeam = LP.Team
-    if myTeam and plr.Team == myTeam then return false end
-    return true
-end
-
-local function pickCone(fov, maxDist, checkWalls)
-    local cam = workspace.CurrentCamera
-    local origin = cam.CFrame.Position
-    local look = cam.CFrame.LookVector
-    local half = math.rad(fov * 0.5)
-    local best, bestAng = nil, math.huge
-
-    for _, plr in ipairs(Players:GetPlayers()) do
-        if plr ~= LP and silentTeamOk(plr) then
-            local c = plr.Character
-            local h = c and c:FindFirstChildOfClass("Humanoid")
-            local part = c and (c:FindFirstChild(silentPart)
-                or c:FindFirstChild("Torso")
-                or c:FindFirstChild("UpperTorso")
-                or c:FindFirstChild("HumanoidRootPart")
-                or c:FindFirstChild("Head"))
-            if h and h.Health > 0 and part then
-                local delta = part.Position - origin
-                local dist = delta.Magnitude
-                if dist > 0.5 and dist <= maxDist then
-                    local ang = math.acos(math.clamp(look:Dot(delta.Unit), -1, 1))
-                    if ang <= half and ang < bestAng then
-                        if not checkWalls or visiblePart(part) then
-                            best, bestAng = part, ang
-                        end
-                    end
-                end
-            end
-        end
-    end
-    return best
-end
-
-local function vectorRefs(args)
-    local refs = {}
-    for i = 1, #args do
-        local v = args[i]
-        if typeof(v) == "Vector3" then
-            refs[#refs + 1] = { args, i }
-        elseif typeof(v) == "table" then
-            for k, sv in pairs(v) do
-                if typeof(sv) == "Vector3" then
-                    refs[#refs + 1] = { v, k }
-                end
-            end
-        end
-    end
-    return refs
-end
-
-local function rewritePoint(args, part)
-    local refs = vectorRefs(args)
-    if #refs == 0 then return false end
-    local pointRef = refs[#refs]
-    pointRef[1][pointRef[2]] = part.Position
-    return true
-end
-
-local function lastPoint(args)
-    local refs = vectorRefs(args)
-    if #refs == 0 then return nil end
-    local r = refs[#refs]
-    return r[1][r[2]]
-end
-
-local function hitIsWall(origin, point)
-    if not point then return false end
-    local dir = point - origin
-    if dir.Magnitude < 1 then return false end
-    local rp = RaycastParams.new()
-    rp.FilterType = Enum.RaycastFilterType.Exclude
-    rp.FilterDescendantsInstances = { LP.Character }
-    local res = workspace:Raycast(origin, dir, rp)
-    if not res or not res.Instance then return false end
-    local model = res.Instance:FindFirstAncestorOfClass("Model")
-    if model and Players:GetPlayerFromCharacter(model) then return false end
-    return true
-end
-
-local SHOOT_NAMES = {
-    ShootEvent = true, Shoot = true, Fire = true, Bullet = true,
-    FireGun = true, ShootGun = true, FireWeapon = true, GunFire = true,
-}
-
-local function isShootRemote(r)
-    if typeof(r) ~= "Instance" then return false end
-    if not r:IsA("RemoteEvent") then return false end
-    if SHOOT_NAMES[r.Name] then return true end
-    local p = r.Parent
-    return p ~= nil and p.Name == "GunRemotes"
-end
-
-local rapidBusy = false
-local hookStatus = "sin hook"
-
-local function installHook()
-    if not (getrawmetatable and getnamecallmethod and setreadonly) then
-        hookStatus = "hook no soportado"
-        return false
-    end
-    local ok, res = pcall(function()
-        local mt = getrawmetatable(game)
-        local old = mt.__namecall
-        if not old then error("sin namecall") end
-        local nc = newcclosure or function(f) return f end
-        setreadonly(mt, false)
-        mt.__namecall = nc(function(self, ...)
-            if getnamecallmethod() ~= "FireServer" or not isShootRemote(self) then
-                return old(self, ...)
-            end
-            if rapidBusy then return old(self, ...) end
-
-            local args = { ... }
-
-            if SILENT.enabled or WALLBANG.enabled then
-                pcall(function()
-                    if SILENT.enabled then
-                        local t = pickCone(SILENT.fov, SILENT.maxDist, SILENT.visible)
-                        if t and rewritePoint(args, t) then return end
-                    end
-                    if WALLBANG.enabled then
-                        local origin = workspace.CurrentCamera.CFrame.Position
-                        if hitIsWall(origin, lastPoint(args)) then
-                            local t = pickCone(WALLBANG.fov, WALLBANG.maxDist, false)
-                            if t then rewritePoint(args, t) end
-                        end
-                    end
-                end)
-            end
-
-            rapidBusy = true
-            local r1 = old(self, table.unpack(args))
-            rapidBusy = false
-
-            if RAPID.enabled and RAPID.count > 1 then
-                for i = 2, RAPID.count do
-                    task.delay(RAPID.step * (i - 1), function()
-                        rapidBusy = true
-                        pcall(function() old(self, table.unpack(args)) end)
-                        rapidBusy = false
-                    end)
-                end
-            end
-
-            return r1
-        end)
-        setreadonly(mt, true)
-    end)
-    if ok then
-        hookStatus = "hook OK"
-        return true
-    end
-    hookStatus = "error de hook"
-    return false
-end
 
 --============================================================
 -- MOVIMIENTO
@@ -2090,42 +1894,6 @@ local function applyVisual()
 end
 
 --============================================================
--- CONTADOR DE FPS
---============================================================
-local statGui = New("ScreenGui", { Name = "HB_STATS", ResetOnSpawn = false, IgnoreGuiInset = true, Parent = GetParentGui() })
-local statFrame = New("Frame", {
-    Size = UDim2.fromOffset(130, 24), Position = UDim2.fromOffset(10, 10),
-    BackgroundColor3 = Color3.fromRGB(2, 2, 2), BackgroundTransparency = 0.25,
-    Visible = false, Parent = statGui,
-}, { Corner(5), Stroke() })
-local statLbl = Label({ Text = "FPS -- | -- ms", TextSize = 11, TextXAlignment = Enum.TextXAlignment.Center,
-    Size = UDim2.fromScale(1, 1), Parent = statFrame })
-
-local frameCount = 0
-RunService.RenderStepped:Connect(function()
-    frameCount += 1
-end)
-
-task.spawn(function()
-    while true do
-        task.wait(0.5)
-        local f = math.floor(frameCount / 0.5 + 0.5)
-        frameCount = 0
-        if STATS.enabled then
-            local ms = f > 0 and math.floor(1000 / f) or 0
-            statLbl.Text = "FPS " .. f .. " | " .. ms .. " ms"
-            if f >= 45 then
-                statLbl.TextColor3 = Color3.fromRGB(60, 255, 90)
-            elseif f >= 25 then
-                statLbl.TextColor3 = Color3.fromRGB(255, 200, 60)
-            else
-                statLbl.TextColor3 = Color3.fromRGB(255, 80, 80)
-            end
-        end
-    end
-end)
-
---============================================================
 -- JUGADORES
 --============================================================
 local followTarget = nil
@@ -2362,43 +2130,6 @@ gAimInfo:AddParagraph("El aim mueve la cámara al objetivo más cercano al centr
 gAimInfo:AddParagraph("Suavizado bajo = más rápido y seco. Suavizado alto = más lento y natural.")
 gAimInfo:AddParagraph("Solo visibles hace un raycast, apunta más lento pero no engancha detrás de paredes.")
 gAimInfo:AddParagraph("Auto disparo aprieta el arma solo mientras haya objetivo en el FOV.")
-
---========================= SILENT =========================
-local SubSil = TabAim:AddSubtab("Silent")
-
-local gSil = SubSil:AddGroup("Silent aim", Icons.crosshairs, "Left", 300)
-tog.silent = gSil:AddCheckbox({ Name = "Activar silent aim", Default = false, Callback = function(v)
-    SILENT.enabled = v
-    Window:Notify(v and "silent aim activado" or "silent aim apagado")
-end })
-local silPart = gSil:AddDropdown({ Name = "Parte", Items = { "Torso", "UpperTorso", "HumanoidRootPart", "Head" }, Callback = function(v) silentPart = v end })
-gSil:AddSlider({ Name = "FOV", Min = 5, Max = 300, Default = 90, Callback = function(v) SILENT.fov = v end })
-gSil:AddSlider({ Name = "Distancia máx.", Min = 20, Max = 1500, Default = 500, Suffix = "m", Callback = function(v) SILENT.maxDist = v end })
-gSil:AddCheckbox({ Name = "Ignorar mi equipo", Default = true, Callback = function(v) SILENT.teamCheck = v end })
-gSil:AddCheckbox({ Name = "Solo visibles", Default = false, Callback = function(v) SILENT.visible = v end })
-local lblHook = gSil:AddLabel("estado: " .. hookStatus)
-
-local gWall = SubSil:AddGroup("Atraviesa paredes", Icons.hammer, "Right", 150)
-tog.wallbang = gWall:AddCheckbox({ Name = "Activar wallbang", Default = false, Callback = function(v)
-    WALLBANG.enabled = v
-    Window:Notify(v and "wallbang activado" or "wallbang apagado")
-end })
-gWall:AddSlider({ Name = "FOV", Min = 5, Max = 200, Default = 40, Callback = function(v) WALLBANG.fov = v end })
-gWall:AddSlider({ Name = "Distancia máx.", Min = 20, Max = 1500, Default = 500, Suffix = "m", Callback = function(v) WALLBANG.maxDist = v end })
-
-local gRapid = SubSil:AddGroup("Disparo rápido", Icons.feather, "Right", 130)
-tog.rapid = gRapid:AddCheckbox({ Name = "Activar ráfaga", Default = false, Callback = function(v)
-    RAPID.enabled = v
-    Window:Notify(v and "ráfaga activada" or "ráfaga apagada")
-end })
-gRapid:AddSlider({ Name = "Balas por disparo", Min = 2, Max = 6, Default = 3, Callback = function(v) RAPID.count = v end })
-gRapid:AddSlider({ Name = "Separación", Min = 0.01, Max = 0.15, Default = 0.03, Decimals = 2, Callback = function(v) RAPID.step = v end })
-
-local gSilInfo = SubSil:AddGroup("Info", Icons.ad, "Right", 260)
-gSilInfo:AddParagraph("El silent aim cambia el punto de impacto sin mover la cámara: apuntás a un lado y las balas van al objetivo.")
-gSilInfo:AddParagraph("El wallbang solo entra cuando la bala pega en una pared, y busca al jugador más cercano a la mira para redirigir el disparo.")
-gSilInfo:AddParagraph("La ráfaga repite el disparo varias veces para multiplicar el daño por bala.")
-gSilInfo:AddParagraph("Si el estado dice error de hook, el executor no dejó enganchar el remoto y estas tres no van a andar.")
 
 --========================= ESP =========================
 local SubESP  = TabESP:AddSubtab("General")
@@ -2811,20 +2542,14 @@ local gPanic = SubInfo:AddGroup("Pánico", Icons.ad, "Left", 60)
 gPanic:AddButton({ Name = "Apagar todo", Callback = function() panic() end })
 gPanic:AddLabel("desactiva todas las funciones de una")
 
-local gStats = SubInfo:AddGroup("Rendimiento", Icons.code, "Left", 60)
-tog.stats = gStats:AddCheckbox({ Name = "Contador de FPS", Default = false, Callback = function(v)
-    STATS.enabled = v
-    statFrame.Visible = v
-end })
-
 local gCredit = SubInfo:AddGroup("Creador", Icons.crown, "Left", 120)
 gCredit:AddLabel("script made by: xionyx_12", Theme.Accent)
 gCredit:AddLabel("(en tiktok / on tiktok)")
-gCredit:AddLabel("Prison Life · v29")
+gCredit:AddLabel("Prison Life · v28")
 
-local gHelp = SubInfo:AddGroup("Cómo se usa", Icons.feather, "Left", 320)
+local gHelp = SubInfo:AddGroup("Cómo se usa", Icons.feather, "Left", 300)
 gHelp:AddParagraph("HITBOX: activá el expander y elegí los equipos donde querés que aplique.")
-gHelp:AddParagraph("AIM: aimlock de cámara. En la sub-pestaña Silent están el silent aim, el wallbang y la ráfaga.")
+gHelp:AddParagraph("AIM: activalo, bajá el FOV y ajustá el suavizado. Auto disparo aprieta el arma solo.")
 gHelp:AddParagraph("ESP: activalo, elegí un preset y ajustá lo que quieras en Datos y Caja.")
 gHelp:AddParagraph("JUGADORES: elegí uno de la lista y usá TP, Seguir o Espectar.")
 gHelp:AddParagraph("MOVIMIENTO: presets de velocidad, vuelo, noclip que respeta el piso, dash e impulso.")
@@ -2832,13 +2557,13 @@ gHelp:AddParagraph("MUNDO: TP criminal, TP spawn, guardar posición y TP por coo
 gHelp:AddParagraph("SERVIDOR: rejoin, server hop y anti-AFK.")
 gHelp:AddParagraph("La X cierra el menú y el botón flotante lo vuelve a abrir.")
 
-local gNote = SubInfo:AddGroup("Notas", Icons.ad, "Right", 320)
+local gNote = SubInfo:AddGroup("Notas", Icons.ad, "Right", 300)
 gNote:AddParagraph("A los presos tranquilos no les entra daño aunque la caja los marque: es del juego, no del script.")
 gNote:AddParagraph("Si un jugador está sentado en un auto la hitbox se pausa para no romper el asiento, y vuelve al bajarse.")
 gNote:AddParagraph("La caja visual es solo referencia, el daño lo da el hitbox real.")
 gNote:AddParagraph("El noclip te sostiene en el piso: atravesás paredes pero no te caés. Noclip flotante te deja quieto en el aire.")
-gNote:AddParagraph("El silent aim no mueve la cámara, cambia el punto de impacto. El wallbang solo actúa cuando la bala pega en una pared.")
-gNote:AddParagraph("Si la ráfaga te deja el arma trabada, bajá las balas por disparo a 2 o subí la separación.")
+gNote:AddParagraph("El aim mueve la cámara, no dispara solo salvo que actives Auto disparo.")
+gNote:AddParagraph("Si el servidor tiene anti-cheat de velocidad, usá el preset normal o rápido.")
 
 local gCred2 = SubInfo:AddGroup("Créditos", Icons.save, "Right", 90)
 gCred2:AddParagraph("Hecho por xionyx_12 en TikTok. Si lo ves publicado por otra cuenta, es copia.")
@@ -2847,6 +2572,4 @@ initTeams()
 rebuildTeams()
 applyVisual()
 watchHum()
-installHook()
-lblHook.Text = "estado: " .. hookStatus
 TabHB:Select()
