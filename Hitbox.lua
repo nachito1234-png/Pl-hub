@@ -1660,6 +1660,7 @@ end)
 -- SILENT AIM / WALLBANG / RAPID FIRE
 --============================================================
 local silentPart = "Torso"
+local pack = table.pack or function(...) return { n = select("#", ...), ... } end
 
 local function silentTeamOk(plr)
     if not SILENT.teamCheck then return true end
@@ -1701,9 +1702,9 @@ local function pickCone(fov, maxDist, checkWalls)
     return best
 end
 
-local function vectorRefs(args)
+local function vectorRefs(args, n)
     local refs = {}
-    for i = 1, #args do
+    for i = 1, n do
         local v = args[i]
         if typeof(v) == "Vector3" then
             refs[#refs + 1] = { args, i }
@@ -1718,19 +1719,39 @@ local function vectorRefs(args)
     return refs
 end
 
-local function rewritePoint(args, part)
-    local refs = vectorRefs(args)
-    if #refs == 0 then return false end
-    local pointRef = refs[#refs]
-    pointRef[1][pointRef[2]] = part.Position
-    return true
-end
-
-local function lastPoint(args)
-    local refs = vectorRefs(args)
+local function lastPoint(args, n)
+    local refs = vectorRefs(args, n)
     if #refs == 0 then return nil end
     local r = refs[#refs]
     return r[1][r[2]]
+end
+
+local function otherCharPart(v)
+    if typeof(v) ~= "Instance" or not v:IsA("BasePart") then return false end
+    if v.Name:match("^HB_") then return true end
+    local model = v:FindFirstAncestorOfClass("Model")
+    if not model then return false end
+    local plr = Players:GetPlayerFromCharacter(model)
+    return plr ~= nil and plr ~= LP
+end
+
+local function rewritePoint(args, n, part)
+    local refs = vectorRefs(args, n)
+    if #refs == 0 then return false end
+    local pointRef = refs[#refs]
+    pointRef[1][pointRef[2]] = part.Position
+
+    for i = 1, n do
+        local v = args[i]
+        if otherCharPart(v) then
+            args[i] = part
+        elseif typeof(v) == "table" then
+            for k, sv in pairs(v) do
+                if otherCharPart(sv) then v[k] = part end
+            end
+        end
+    end
+    return true
 end
 
 local function hitIsWall(origin, point)
@@ -1768,51 +1789,68 @@ local function installHook()
         hookStatus = "hook no soportado"
         return false
     end
-    local ok, res = pcall(function()
+    local ok = pcall(function()
         local mt = getrawmetatable(game)
         local old = mt.__namecall
         if not old then error("sin namecall") end
         local nc = newcclosure or function(f) return f end
         setreadonly(mt, false)
         mt.__namecall = nc(function(self, ...)
-            if getnamecallmethod() ~= "FireServer" or not isShootRemote(self) then
+            if getnamecallmethod() ~= "FireServer" then
                 return old(self, ...)
             end
-            if rapidBusy then return old(self, ...) end
+            if not isShootRemote(self) then
+                return old(self, ...)
+            end
+            if rapidBusy then
+                return old(self, ...)
+            end
 
-            local args = { ... }
+            local n = select("#", ...)
+            if n == 0 then
+                return old(self, ...)
+            end
 
-            if SILENT.enabled or WALLBANG.enabled then
-                pcall(function()
-                    if SILENT.enabled then
-                        local t = pickCone(SILENT.fov, SILENT.maxDist, SILENT.visible)
-                        if t and rewritePoint(args, t) then return end
+            local args = pack(...)
+
+            local okAim = pcall(function()
+                local done = false
+                if SILENT.enabled then
+                    local t = pickCone(SILENT.fov, SILENT.maxDist, SILENT.visible)
+                    if t then done = rewritePoint(args, n, t) end
+                end
+                if not done and WALLBANG.enabled then
+                    local origin = workspace.CurrentCamera.CFrame.Position
+                    if hitIsWall(origin, lastPoint(args, n)) then
+                        local t = pickCone(WALLBANG.fov, WALLBANG.maxDist, false)
+                        if t then rewritePoint(args, n, t) end
                     end
-                    if WALLBANG.enabled then
-                        local origin = workspace.CurrentCamera.CFrame.Position
-                        if hitIsWall(origin, lastPoint(args)) then
-                            local t = pickCone(WALLBANG.fov, WALLBANG.maxDist, false)
-                            if t then rewritePoint(args, t) end
-                        end
-                    end
-                end)
+                end
+            end)
+
+            if not okAim then
+                return old(self, ...)
             end
 
             rapidBusy = true
-            local r1 = old(self, table.unpack(args))
+            local okFire, result = pcall(old, self, table.unpack(args, 1, n))
             rapidBusy = false
+
+            if not okFire then
+                return old(self, ...)
+            end
 
             if RAPID.enabled and RAPID.count > 1 then
                 for i = 2, RAPID.count do
                     task.delay(RAPID.step * (i - 1), function()
                         rapidBusy = true
-                        pcall(function() old(self, table.unpack(args)) end)
+                        pcall(old, self, table.unpack(args, 1, n))
                         rapidBusy = false
                     end)
                 end
             end
 
-            return r1
+            return result
         end)
         setreadonly(mt, true)
     end)
@@ -2371,7 +2409,7 @@ tog.silent = gSil:AddCheckbox({ Name = "Activar silent aim", Default = false, Ca
     SILENT.enabled = v
     Window:Notify(v and "silent aim activado" or "silent aim apagado")
 end })
-local silPart = gSil:AddDropdown({ Name = "Parte", Items = { "Torso", "UpperTorso", "HumanoidRootPart", "Head" }, Callback = function(v) silentPart = v end })
+gSil:AddDropdown({ Name = "Parte", Items = { "Torso", "UpperTorso", "HumanoidRootPart", "Head" }, Callback = function(v) silentPart = v end })
 gSil:AddSlider({ Name = "FOV", Min = 5, Max = 300, Default = 90, Callback = function(v) SILENT.fov = v end })
 gSil:AddSlider({ Name = "Distancia máx.", Min = 20, Max = 1500, Default = 500, Suffix = "m", Callback = function(v) SILENT.maxDist = v end })
 gSil:AddCheckbox({ Name = "Ignorar mi equipo", Default = true, Callback = function(v) SILENT.teamCheck = v end })
@@ -2395,7 +2433,7 @@ gRapid:AddSlider({ Name = "Balas por disparo", Min = 2, Max = 6, Default = 3, Ca
 gRapid:AddSlider({ Name = "Separación", Min = 0.01, Max = 0.15, Default = 0.03, Decimals = 2, Callback = function(v) RAPID.step = v end })
 
 local gSilInfo = SubSil:AddGroup("Info", Icons.ad, "Right", 260)
-gSilInfo:AddParagraph("El silent aim cambia el punto de impacto sin mover la cámara: apuntás a un lado y las balas van al objetivo.")
+gSilInfo:AddParagraph("El silent aim cambia el punto de impacto y la parte golpeada sin mover la cámara.")
 gSilInfo:AddParagraph("El wallbang solo entra cuando la bala pega en una pared, y busca al jugador más cercano a la mira para redirigir el disparo.")
 gSilInfo:AddParagraph("La ráfaga repite el disparo varias veces para multiplicar el daño por bala.")
 gSilInfo:AddParagraph("Si el estado dice error de hook, el executor no dejó enganchar el remoto y estas tres no van a andar.")
@@ -2820,7 +2858,7 @@ end })
 local gCredit = SubInfo:AddGroup("Creador", Icons.crown, "Left", 120)
 gCredit:AddLabel("script made by: xionyx_12", Theme.Accent)
 gCredit:AddLabel("(en tiktok / on tiktok)")
-gCredit:AddLabel("Prison Life · v29")
+gCredit:AddLabel("Prison Life · v30")
 
 local gHelp = SubInfo:AddGroup("Cómo se usa", Icons.feather, "Left", 320)
 gHelp:AddParagraph("HITBOX: activá el expander y elegí los equipos donde querés que aplique.")
@@ -2837,7 +2875,7 @@ gNote:AddParagraph("A los presos tranquilos no les entra daño aunque la caja lo
 gNote:AddParagraph("Si un jugador está sentado en un auto la hitbox se pausa para no romper el asiento, y vuelve al bajarse.")
 gNote:AddParagraph("La caja visual es solo referencia, el daño lo da el hitbox real.")
 gNote:AddParagraph("El noclip te sostiene en el piso: atravesás paredes pero no te caés. Noclip flotante te deja quieto en el aire.")
-gNote:AddParagraph("El silent aim no mueve la cámara, cambia el punto de impacto. El wallbang solo actúa cuando la bala pega en una pared.")
+gNote:AddParagraph("El silent aim no mueve la cámara: cambia el punto de impacto y la parte golpeada. El wallbang solo actúa cuando la bala pega en una pared.")
 gNote:AddParagraph("Si la ráfaga te deja el arma trabada, bajá las balas por disparo a 2 o subí la separación.")
 
 local gCred2 = SubInfo:AddGroup("Créditos", Icons.save, "Right", 90)
