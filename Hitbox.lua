@@ -10,7 +10,6 @@ local RunService       = game:GetService("RunService")
 local TeleportService  = game:GetService("TeleportService")
 local HttpService      = game:GetService("HttpService")
 local VirtualUser      = game:GetService("VirtualUser")
-local RS               = game:GetService("ReplicatedStorage")
 local LP               = Players.LocalPlayer
 
 for _, p in ipairs(workspace:GetChildren()) do
@@ -80,6 +79,7 @@ local SILENT = {
     maxDist = 500,
     teamCheck = true,
     visible = false,
+    circle = true,
 }
 
 local WALLBANG = {
@@ -1623,16 +1623,27 @@ local fovRing = New("Frame", {
     Visible = false, Parent = fovGui,
 }, { New("UICorner", { CornerRadius = UDim.new(1, 0) }), Stroke(Theme.Accent, 0.35) })
 
-RunService.RenderStepped:Connect(function(dt)
-    if AIM.enabled and AIM.circle then
-        local cam = workspace.CurrentCamera
-        local vp = cam and cam.ViewportSize or Vector2.new(1280, 720)
-        local r = math.tan(math.rad(AIM.fov * 0.5)) * (vp.Y * 0.5)
-        fovRing.Visible = true
-        fovRing.Size = UDim2.fromOffset(r * 2, r * 2)
-    else
-        fovRing.Visible = false
+local silentRing = New("Frame", {
+    AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
+    Size = UDim2.fromOffset(0, 0), BackgroundTransparency = 1, BorderSizePixel = 0,
+    Visible = false, Parent = fovGui,
+}, { New("UICorner", { CornerRadius = UDim.new(1, 0) }), Stroke(Color3.fromRGB(0, 255, 140), 0.35) })
+
+local function ringFor(ring, on, fov)
+    if not on then
+        ring.Visible = false
+        return
     end
+    local cam = workspace.CurrentCamera
+    local vp = cam and cam.ViewportSize or Vector2.new(1280, 720)
+    local r = math.tan(math.rad(fov * 0.5)) * (vp.Y * 0.5)
+    ring.Visible = true
+    ring.Size = UDim2.fromOffset(r * 2, r * 2)
+end
+
+RunService.RenderStepped:Connect(function(dt)
+    ringFor(fovRing, AIM.enabled and AIM.circle, AIM.fov)
+    ringFor(silentRing, SILENT.enabled and SILENT.circle, SILENT.fov)
 
     if not AIM.enabled then
         aimTarget = nil
@@ -1660,7 +1671,8 @@ end)
 -- SILENT AIM / WALLBANG / RAPID FIRE
 --============================================================
 local silentPart = "Torso"
-local pack = table.pack or function(...) return { n = select("#", ...), ... } end
+local unpackFn = table.unpack or unpack
+local packFn = table.pack or function(...) return { n = select("#", ...), ... } end
 
 local function silentTeamOk(plr)
     if not SILENT.teamCheck then return true end
@@ -1782,7 +1794,17 @@ local function isShootRemote(r)
 end
 
 local rapidBusy = false
+local hookOn = false
 local hookStatus = "sin hook"
+
+local function fireOnce(self, ...)
+    rapidBusy = true
+    local ok, res = pcall(function()
+        return select(2, pcall(function() return 0 end))
+    end)
+    rapidBusy = false
+    return res
+end
 
 local function installHook()
     if not (getrawmetatable and getnamecallmethod and setreadonly) then
@@ -1799,58 +1821,66 @@ local function installHook()
             if getnamecallmethod() ~= "FireServer" then
                 return old(self, ...)
             end
-            if not isShootRemote(self) then
+            if not hookOn then
                 return old(self, ...)
             end
             if rapidBusy then
                 return old(self, ...)
             end
-
-            local n = select("#", ...)
-            if n == 0 then
+            if not isShootRemote(self) then
                 return old(self, ...)
             end
 
-            local args = pack(...)
+            local okAll, res = pcall(function()
+                local n = select("#", ...)
+                if n == 0 then return old(self, ...) end
 
-            local okAim = pcall(function()
-                local done = false
+                local target = nil
                 if SILENT.enabled then
-                    local t = pickCone(SILENT.fov, SILENT.maxDist, SILENT.visible)
-                    if t then done = rewritePoint(args, n, t) end
+                    target = pickCone(SILENT.fov, SILENT.maxDist, SILENT.visible)
                 end
-                if not done and WALLBANG.enabled then
+                if not target and WALLBANG.enabled then
                     local origin = workspace.CurrentCamera.CFrame.Position
-                    if hitIsWall(origin, lastPoint(args, n)) then
-                        local t = pickCone(WALLBANG.fov, WALLBANG.maxDist, false)
-                        if t then rewritePoint(args, n, t) end
+                    local argsProbe = packFn(...)
+                    if hitIsWall(origin, lastPoint(argsProbe, n)) then
+                        target = pickCone(WALLBANG.fov, WALLBANG.maxDist, false)
                     end
                 end
+
+                if not target and not RAPID.enabled then
+                    return old(self, ...)
+                end
+
+                local args = packFn(...)
+                if target then
+                    pcall(rewritePoint, args, n, target)
+                end
+
+                rapidBusy = true
+                local okFire, fired = pcall(function()
+                    return old(self, unpackFn(args, 1, n))
+                end)
+                rapidBusy = false
+
+                if not okFire then
+                    return old(self, ...)
+                end
+
+                if RAPID.enabled and RAPID.count > 1 then
+                    for i = 2, RAPID.count do
+                        task.delay(RAPID.step * (i - 1), function()
+                            rapidBusy = true
+                            pcall(function() old(self, unpackFn(args, 1, n)) end)
+                            rapidBusy = false
+                        end)
+                    end
+                end
+
+                return fired
             end)
 
-            if not okAim then
-                return old(self, ...)
-            end
-
-            rapidBusy = true
-            local okFire, result = pcall(old, self, table.unpack(args, 1, n))
-            rapidBusy = false
-
-            if not okFire then
-                return old(self, ...)
-            end
-
-            if RAPID.enabled and RAPID.count > 1 then
-                for i = 2, RAPID.count do
-                    task.delay(RAPID.step * (i - 1), function()
-                        rapidBusy = true
-                        pcall(old, self, table.unpack(args, 1, n))
-                        rapidBusy = false
-                    end)
-                end
-            end
-
-            return result
+            if okAll then return res end
+            return old(self, ...)
         end)
         setreadonly(mt, true)
     end)
@@ -2404,7 +2434,11 @@ gAimInfo:AddParagraph("Auto disparo aprieta el arma solo mientras haya objetivo 
 --========================= SILENT =========================
 local SubSil = TabAim:AddSubtab("Silent")
 
-local gSil = SubSil:AddGroup("Silent aim", Icons.crosshairs, "Left", 300)
+local gSil = SubSil:AddGroup("Silent aim", Icons.crosshairs, "Left", 320)
+tog.hook = gSil:AddCheckbox({ Name = "Activar hook de disparo", Default = true, Callback = function(v)
+    hookOn = v
+    Window:Notify(v and "hook activado" or "hook apagado")
+end })
 tog.silent = gSil:AddCheckbox({ Name = "Activar silent aim", Default = false, Callback = function(v)
     SILENT.enabled = v
     Window:Notify(v and "silent aim activado" or "silent aim apagado")
@@ -2414,6 +2448,7 @@ gSil:AddSlider({ Name = "FOV", Min = 5, Max = 300, Default = 90, Callback = func
 gSil:AddSlider({ Name = "Distancia máx.", Min = 20, Max = 1500, Default = 500, Suffix = "m", Callback = function(v) SILENT.maxDist = v end })
 gSil:AddCheckbox({ Name = "Ignorar mi equipo", Default = true, Callback = function(v) SILENT.teamCheck = v end })
 gSil:AddCheckbox({ Name = "Solo visibles", Default = false, Callback = function(v) SILENT.visible = v end })
+gSil:AddCheckbox({ Name = "Dibujar FOV", Default = true, Callback = function(v) SILENT.circle = v end })
 local lblHook = gSil:AddLabel("estado: " .. hookStatus)
 
 local gWall = SubSil:AddGroup("Atraviesa paredes", Icons.hammer, "Right", 150)
@@ -2432,11 +2467,11 @@ end })
 gRapid:AddSlider({ Name = "Balas por disparo", Min = 2, Max = 6, Default = 3, Callback = function(v) RAPID.count = v end })
 gRapid:AddSlider({ Name = "Separación", Min = 0.01, Max = 0.15, Default = 0.03, Decimals = 2, Callback = function(v) RAPID.step = v end })
 
-local gSilInfo = SubSil:AddGroup("Info", Icons.ad, "Right", 260)
-gSilInfo:AddParagraph("El silent aim cambia el punto de impacto y la parte golpeada sin mover la cámara.")
-gSilInfo:AddParagraph("El wallbang solo entra cuando la bala pega en una pared, y busca al jugador más cercano a la mira para redirigir el disparo.")
+local gSilInfo = SubSil:AddGroup("Info", Icons.ad, "Right", 285)
+gSilInfo:AddParagraph("El hook de disparo es lo que permite que el silent aim, el wallbang y la ráfaga funcionen. Si el arma se traba, apagalo y el disparo vuelve a la normalidad.")
+gSilInfo:AddParagraph("El silent aim cambia el punto de impacto y la parte golpeada sin mover la cámara. El círculo verde muestra el FOV.")
+gSilInfo:AddParagraph("El wallbang solo entra cuando la bala pega en una pared, y redirige al jugador más cercano a la mira.")
 gSilInfo:AddParagraph("La ráfaga repite el disparo varias veces para multiplicar el daño por bala.")
-gSilInfo:AddParagraph("Si el estado dice error de hook, el executor no dejó enganchar el remoto y estas tres no van a andar.")
 
 --========================= ESP =========================
 local SubESP  = TabESP:AddSubtab("General")
@@ -2858,11 +2893,11 @@ end })
 local gCredit = SubInfo:AddGroup("Creador", Icons.crown, "Left", 120)
 gCredit:AddLabel("script made by: xionyx_12", Theme.Accent)
 gCredit:AddLabel("(en tiktok / on tiktok)")
-gCredit:AddLabel("Prison Life · v30")
+gCredit:AddLabel("Prison Life · v31")
 
 local gHelp = SubInfo:AddGroup("Cómo se usa", Icons.feather, "Left", 320)
 gHelp:AddParagraph("HITBOX: activá el expander y elegí los equipos donde querés que aplique.")
-gHelp:AddParagraph("AIM: aimlock de cámara. En la sub-pestaña Silent están el silent aim, el wallbang y la ráfaga.")
+gHelp:AddParagraph("AIM: aimlock de cámara. En la sub-pestaña Silent están el hook, el silent aim, el wallbang y la ráfaga.")
 gHelp:AddParagraph("ESP: activalo, elegí un preset y ajustá lo que quieras en Datos y Caja.")
 gHelp:AddParagraph("JUGADORES: elegí uno de la lista y usá TP, Seguir o Espectar.")
 gHelp:AddParagraph("MOVIMIENTO: presets de velocidad, vuelo, noclip que respeta el piso, dash e impulso.")
@@ -2875,7 +2910,7 @@ gNote:AddParagraph("A los presos tranquilos no les entra daño aunque la caja lo
 gNote:AddParagraph("Si un jugador está sentado en un auto la hitbox se pausa para no romper el asiento, y vuelve al bajarse.")
 gNote:AddParagraph("La caja visual es solo referencia, el daño lo da el hitbox real.")
 gNote:AddParagraph("El noclip te sostiene en el piso: atravesás paredes pero no te caés. Noclip flotante te deja quieto en el aire.")
-gNote:AddParagraph("El silent aim no mueve la cámara: cambia el punto de impacto y la parte golpeada. El wallbang solo actúa cuando la bala pega en una pared.")
+gNote:AddParagraph("El hook de disparo es el que habilita el silent aim, el wallbang y la ráfaga. Si el arma se traba, apagá ese toggle y volvé a probar.")
 gNote:AddParagraph("Si la ráfaga te deja el arma trabada, bajá las balas por disparo a 2 o subí la separación.")
 
 local gCred2 = SubInfo:AddGroup("Créditos", Icons.save, "Right", 90)
@@ -2887,4 +2922,5 @@ applyVisual()
 watchHum()
 installHook()
 lblHook.Text = "estado: " .. hookStatus
+hookOn = true
 TabHB:Select()
